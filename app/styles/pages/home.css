@@ -93,6 +93,12 @@
     gap: var(--space-4);
     z-index: 3;
   }
+  @media (max-width: 767px) {
+    .home-hero__controls {
+      top: var(--space-4);
+      bottom: auto;
+    }
+  }
   .home-hero__rotation {
     min-width: 44px;
     min-height: 44px;
