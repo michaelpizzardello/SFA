@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { addDaysISO, compareISO, formatDate, formatDateRange, todayISOInSydney } from '../lib/utils/date'
+import { addDaysISO, compareISO, formatDateRange, todayISOInSydney } from '../lib/utils/date'
 import { getExhibitionSlug, getExhibitionStatus, getGalleryBySlug } from '../lib/utils/exhibitions'
 import { splitTitle } from '../lib/utils/splitTitle'
 import ExhibitionBackLink from './ExhibitionBackLink'
@@ -30,9 +30,7 @@ export default function ExhibitionProfilePage({ exhibition, gallery, allExhibiti
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(gallery.address)}`
     : null
   // openingTime is a known-empty field — never rendered (§5.5)
-  const openingNight =
-    exhibition.openingInformation ||
-    (exhibition.openingDate ? formatDate(exhibition.openingDate) : '')
+  const openingNight = exhibition.openingInformation || ''
 
   const today = todayISOInSydney()
   const soonCutoff = addDaysISO(today, 21)
