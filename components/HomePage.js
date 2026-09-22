@@ -7,6 +7,7 @@ import { DEFAULT_WINDOW, TIME_WINDOWS, matchesWindow } from '../lib/utils/window
 import ExhibitionCard from './ExhibitionCard'
 import GalleryCard from './GalleryCard'
 import HeroBanner from './HeroBanner'
+import { getHomeHeroRows } from '../lib/utils/homeFeatures'
 
 const imageFirst = (a, b) => Number(Boolean(b.exhibition.imageUrl)) - Number(Boolean(a.exhibition.imageUrl))
 
@@ -30,7 +31,7 @@ export default function HomePage({ galleries, exhibitions }) {
     .filter((r) => r.status === 'upcoming')
     .sort((a, b) => compareISO(a.exhibition.startDate, b.exhibition.startDate))
 
-  const featured = current.filter((r) => r.exhibition.imageUrl).slice(0, 6)
+  const featured = getHomeHeroRows(withMeta, today)
 
   // Live count per window — turns the quick-nav into a digest of the city, and teaches the IA.
   const windowCounts = Object.fromEntries(

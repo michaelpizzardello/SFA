@@ -91,7 +91,7 @@ export default function HeroBanner({ slides }) {
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
-      {slides.map(({ exhibition, gallery }, idx) => {
+      {slides.map(({ exhibition, gallery, status }, idx) => {
         const active = idx === safeIndex
         const { artist, title } = splitTitle(exhibition.artist, exhibition.title)
         return (
@@ -117,7 +117,7 @@ export default function HeroBanner({ slides }) {
             ) : null}
             <span className="home-hero__scrim" aria-hidden="true" />
             <span className="home-hero__body">
-              <span className="home-hero__eyebrow">On now</span>
+              <span className="home-hero__eyebrow">{status === 'upcoming' ? 'Opening this week' : 'On now'}</span>
               {artist ? <span className="home-hero__artist">{artist}</span> : null}
               <span className={`home-hero__title${artist ? '' : ' home-hero__title--solo'}`}>{title}</span>
               <span className="home-hero__meta">
