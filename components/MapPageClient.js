@@ -94,6 +94,38 @@ function createMarkerIcon(L, galleryName = '', selected = false) {
   })
 }
 
+// Keep gallery names inside the map and clear of nearby names and dots.
+function placeGalleryLabels(container) {
+  const bounds = container.getBoundingClientRect()
+  const labels = Array.from(container.querySelectorAll('.map-dot-label'))
+  labels.forEach(label => { label.style.transform = '' })
+  const markers = labels.map(label => ({
+    label, box: label.getBoundingClientRect(), dot: label.nextElementSibling.getBoundingClientRect()
+  })).filter(({ dot }) => dot.right >= bounds.left && dot.left <= bounds.right &&
+    dot.bottom >= bounds.top && dot.top <= bounds.bottom)
+  const occupied = markers.map(({ dot }) => dot)
+  const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
+    Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
+
+  for (const { label, box, dot } of markers) {
+    const candidates = [
+      [box.left, box.top], [box.left, dot.bottom + 4],
+      [dot.right + 5, dot.top - box.height / 2], [dot.left - 5 - box.width, dot.top - box.height / 2]
+    ]
+    let best, bestScore = Infinity
+    for (const [x, y] of candidates) {
+      const left = clamp(x, bounds.left + 2, bounds.right - box.width - 2)
+      const top = clamp(y, bounds.top + 2, bounds.bottom - box.height - 2)
+      const rect = { left, top, right: left + box.width, bottom: top + box.height }
+      const score = occupied.reduce((sum, other) => sum + overlap(rect, other), 0)
+      if (score < bestScore) { best = rect; bestScore = score }
+      if (score === 0) break
+    }
+    label.style.transform = `translate(${best.left - box.left}px, ${best.top - box.top}px)`
+    occupied.push(best)
+  }
+}
+
 function createClusterIcon(L, cluster) {
   const count = cluster.getChildCount()
   const sizeClass = count < 10 ? 'small' : count < 100 ? 'medium' : 'large'
@@ -512,13 +544,20 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
         const clusterLayer = L.markerClusterGroup({
           showCoverageOnHover: false,
           removeOutsideVisibleBounds: true,
-          maxClusterRadius: zoom => zoom >= 15 ? 76 : 40,
+          maxClusterRadius: 40,
           iconCreateFunction: (cluster) => createClusterIcon(L, cluster)
         })
 
         map.addLayer(clusterLayer)
 
         const mapContainer = map.getContainer()
+        let labelFrame
+        const layoutLabels = () => {
+          cancelAnimationFrame(labelFrame)
+          labelFrame = requestAnimationFrame(() => placeGalleryLabels(mapContainer))
+        }
+        map.on('layeradd layerremove zoomend moveend', layoutLabels)
+        clusterLayer.on('animationend spiderfied unspiderfied', layoutLabels)
         const markUserMovement = () => {
           userMovedMapRef.current = true
         }
@@ -569,6 +608,9 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
         mapInteractionCleanupRef.current = () => {
           map.off('dragstart', markUserMovement)
           clusterLayer.off('clusterclick', markUserMovement)
+          map.off('layeradd layerremove zoomend moveend', layoutLabels)
+          clusterLayer.off('animationend spiderfied unspiderfied', layoutLabels)
+          cancelAnimationFrame(labelFrame)
           mapContainer.removeEventListener('wheel', markUserMovement)
           mapContainer.removeEventListener('dblclick', markUserMovement)
           mapContainer.removeEventListener('keydown', markKeyboardMovement)
@@ -664,6 +706,7 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
       marker.setIcon(createMarkerIcon(L, marker.options.galleryName, slug === selectedSlug))
     })
 
+    if (mapContainerRef.current) placeGalleryLabels(mapContainerRef.current)
     bringLayerToFront(userLocationMarkerRef.current)
   }, [selectedSlug])
 
