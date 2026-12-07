@@ -457,7 +457,7 @@ Mobile: masthead clamps to 28px, ledger stacks, rails 2-up. Degradation: no arti
 masthead; no image/summary → sections absent; empty rails not rendered.
 
 ### 5.6 Map `/map` — MAP_MINIMAL_SPEC contracts locked; visual re-skin only
-- Basemap CARTO light_nolabels + labels overlay; zoom 12 CBD; clusters on load (kept).
+- Basemap OpenStreetMap raster tiles in neutral grayscale with visible attribution; zoom 12 CBD; clusters on load (kept).
 - Window bar: §4.13 text tabs on white hairline strip inside top overlay; "Galleries"
   pseudo-window first (kept).
 - Top overlay: back button + `field--line` search + filter icon button — flat white bar,

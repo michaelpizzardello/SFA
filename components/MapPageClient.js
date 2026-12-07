@@ -506,14 +506,10 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
           userLocationPane.style.zIndex = '900'
         }
 
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png', {
+        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
           maxZoom: 19,
-          attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
-        }).addTo(map)
-
-        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png', {
-          maxZoom: 19,
-          pane: 'overlayPane'
+          className: 'gallery-basemap',
+          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         }).addTo(map)
 
         const clusterLayer = L.markerClusterGroup({
@@ -1483,7 +1479,7 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
         </div>
       ) : null}
 
-      <div className="map-canvas-full" ref={mapContainerRef} role="region" aria-label="Sydney gallery map" />
+      <div className="map-canvas-full" style={{ '--results-height': `${activeSheetHeight}px` }} ref={mapContainerRef} role="region" aria-label="Sydney gallery map" />
 
       <div className="map-locate-control">
         <button

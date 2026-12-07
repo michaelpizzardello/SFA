@@ -12,6 +12,18 @@
   font-family: var(--font-text), sans-serif;
 }
 
+.gallery-basemap {
+  filter: grayscale(1) contrast(0.84) brightness(1.1);
+}
+
+@media (max-width: 1023px) {
+  .map-canvas-full .leaflet-bottom.leaflet-right {
+    left: 0;
+    right: auto;
+    bottom: var(--results-height);
+  }
+}
+
 .leaflet-control-zoom.leaflet-bar {
   border: 1px solid var(--hairline-strong);
   border-radius: var(--radius-control);
