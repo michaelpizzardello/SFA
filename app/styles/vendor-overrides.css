@@ -12,10 +12,6 @@
   font-family: var(--font-text), sans-serif;
 }
 
-.gallery-basemap {
-  filter: grayscale(1) contrast(0.84) brightness(1.1);
-}
-
 @media (max-width: 1023px) {
   .map-canvas-full .leaflet-bottom.leaflet-right {
     left: 0;
@@ -45,8 +41,11 @@
 }
 .map-dot-label {
   max-width: 144px;
-  margin-bottom: 6px;
-  font: 500 var(--t-eyebrow) / 1.25 var(--font-mono), monospace;
+  margin-bottom: 4px;
+  padding: 2px 4px;
+  background: rgba(255, 255, 255, 0.94);
+  border-radius: 3px;
+  font: 600 13px / 1.2 var(--font-text), sans-serif;
   color: var(--ink-900);
   text-align: center;
   white-space: normal;
@@ -54,12 +53,6 @@
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  text-shadow:
-    -1px -1px 0 var(--paper),
-    1px -1px 0 var(--paper),
-    -1px 1px 0 var(--paper),
-    1px 1px 0 var(--paper),
-    0 0 4px var(--paper);
 }
 .map-dot-node {
   width: var(--dot-size, 10px);

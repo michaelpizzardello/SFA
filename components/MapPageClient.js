@@ -486,6 +486,7 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
       try {
         const leafletModule = await import('leaflet')
         await import('leaflet.markercluster')
+        const { createGalleryBasemap } = await import('../lib/map/galleryBasemap')
 
         if (!mapContainerRef.current || canceled || mapRef.current) {
           return
@@ -506,16 +507,12 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
           userLocationPane.style.zIndex = '900'
         }
 
-        L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          maxZoom: 19,
-          className: 'gallery-basemap',
-          attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-        }).addTo(map)
+        createGalleryBasemap().addTo(map)
 
         const clusterLayer = L.markerClusterGroup({
           showCoverageOnHover: false,
           removeOutsideVisibleBounds: true,
-          maxClusterRadius: 40,
+          maxClusterRadius: zoom => zoom >= 15 ? 76 : 40,
           iconCreateFunction: (cluster) => createClusterIcon(L, cluster)
         })
 
