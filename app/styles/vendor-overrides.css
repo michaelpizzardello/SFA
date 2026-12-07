@@ -31,13 +31,26 @@
 }
 
 /* ---- gallery markers: 10px ink dot / 1px white halo; selected 12px accent (§5.6) ---- */
-.map-dot-marker {
+.leaflet-marker-icon.map-dot-marker.leaflet-interactive {
   width: 152px;
   height: 62px;
   display: grid;
   justify-items: center;
   align-content: end;
+  pointer-events: none;
+}
+.map-dot-label,
+.map-dot-node {
   pointer-events: auto;
+}
+.map-dot-node::after {
+  content: "";
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  left: 50%;
+  bottom: calc(var(--dot-size, 10px) / 2);
+  transform: translate(-50%, 50%);
 }
 .map-dot-label {
   max-width: 144px;
