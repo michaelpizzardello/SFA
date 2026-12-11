@@ -3,6 +3,7 @@ import { formatDateRange, todayISOInSydney } from '../lib/utils/date'
 import { getExhibitionSlug } from '../lib/utils/exhibitions'
 import { addReturnContext } from '../lib/utils/navigation'
 import { splitTitle } from '../lib/utils/splitTitle'
+import { safeImageSource } from '../lib/media/sources.mjs'
 import CardImage from './CardImage'
 import SaveButton from './SaveButton'
 
@@ -26,7 +27,7 @@ function resolveUrgency(exhibition, status) {
 }
 
 // Ladder (§4.6): urgency → ARTIST → italic title → gallery → mono dates → mono location.
-export default function ExhibitionCard({ exhibition, gallery, status, returnHref, returnLabel }) {
+export default function ExhibitionCard({ exhibition, gallery, status, returnHref, returnLabel, list = false }) {
   const href = addReturnContext(
     `/exhibition/${encodeURIComponent(getExhibitionSlug(exhibition))}`,
     returnHref,
@@ -38,28 +39,27 @@ export default function ExhibitionCard({ exhibition, gallery, status, returnHref
   const urgency = status ? resolveUrgency(exhibition, status) : null
   const { artist, title } = splitTitle(exhibition.artist, exhibition.title)
 
+  const hasImage = !list && Boolean(safeImageSource(exhibition.imageUrl))
+  const textOnly = !list && !hasImage
+
   return (
-    <div className="ex">
+    <div className={textOnly ? 'ex ex--text' : 'ex'}>
       <Link href={href} className="ex__link" aria-label={`${exhibition.title}${galleryName ? ` — ${galleryName}` : ''}`}>
-        <div className="ex__media">
-          {exhibition.imageUrl ? (
+        {hasImage ? (
+          <div className="ex__media">
             <CardImage className="ex__img" src={exhibition.imageUrl} />
-          ) : precinct ? (
-            <span className="ex__placeholder-label" aria-hidden="true">
-              {precinct}
-            </span>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
         <div className="ex__body">
           {urgency ? <span className="ex__urgency">{urgency}</span> : null}
           {artist ? <p className="ex__artist">{artist}</p> : null}
-          <h3 className="ex__title">{title}</h3>
+          {title ? <h3 className="ex__title">{title}</h3> : null}
           {galleryName ? <p className="ex__gallery">{galleryName}</p> : null}
           <p className="ex__dates">{range}</p>
           {precinct ? <p className="ex__location">{precinct}</p> : null}
         </div>
       </Link>
-      <SaveButton kind="exhibition" slug={getExhibitionSlug(exhibition)} label={exhibition.title} />
+      {!list ? <SaveButton kind="exhibition" slug={getExhibitionSlug(exhibition)} label={exhibition.title} /> : null}
     </div>
   )
 }

@@ -1,26 +1,30 @@
 'use client'
 
 import Link from 'next/link'
-import { useActionState } from 'react'
+import EditorSaveBar, { useEditorForm } from './EditorSaveBar'
 import { updateGalleryAction } from '@/lib/actions/galleries'
 import ImageUploadField from './ImageUploadField'
 
 export default function ProfileEditor({ gallery }) {
-  const [state, formAction, pending] = useActionState(updateGalleryAction, {})
+  const { formProps, onUploadBusyChange, barProps } = useEditorForm(updateGalleryAction)
   const openingHours = Array.isArray(gallery.opening_hours) ? gallery.opening_hours.join('\n') : ''
 
   return (
-    <form action={formAction} className="dash-form dash-form--settings">
+    <form {...formProps} className="dash-form dash-form--settings">
       <input type="hidden" name="galleryId" value={gallery.id} />
-      <Link className="dash-form__back" href="/dashboard">
-        ← Dashboard
-      </Link>
-      <h1 className="dash-form__title">Edit profile</h1>
+      <header className="dash-editor-head">
+        <Link className="dash-form__back" href="/dashboard">← Overview</Link>
+        <h1 className="dash-form__title">Edit profile</h1>
+      </header>
+      <nav className="dash-section-links" aria-label="Profile sections">
+        {[['identity', 'Identity'], ['location', 'Location'], ['contact', 'Contact'], ['about', 'Hours & about'], ['images', 'Images']].map(([id, label]) => (
+          <a key={id} href={`#${id}`}>{label}</a>
+        ))}
+      </nav>
 
-      <section className="dash-section">
+      <section id="identity" className="dash-section">
         <div className="dash-section__head">
-          <h3 className="dash-section__title">Identity</h3>
-          <p className="dash-section__hint">How your gallery is named and grouped on Sydney Art Finder.</p>
+          <h2 className="dash-section__title">Identity</h2>
         </div>
         <div className="dash-section__fields">
           <label className="field">
@@ -34,12 +38,11 @@ export default function ProfileEditor({ gallery }) {
         </div>
       </section>
 
-      <section className="dash-section">
+      <section id="location" className="dash-section">
         <div className="dash-section__head">
-          <h3 className="dash-section__title">Location</h3>
+          <h2 className="dash-section__title">Location</h2>
           <p className="dash-section__hint">
-            Your address and the map pin. Find coordinates on Google Maps — right-click your gallery and the
-            lat/long appears at the top.
+            To find your map coordinates, right-click your gallery in Google Maps.
           </p>
         </div>
         <div className="dash-section__fields">
@@ -54,7 +57,7 @@ export default function ProfileEditor({ gallery }) {
             </label>
             <label className="field">
               <span>Postcode</span>
-              <input name="postcode" defaultValue={gallery.postcode || ''} />
+              <input inputMode="numeric" name="postcode" defaultValue={gallery.postcode || ''} />
             </label>
           </div>
           <div className="form-grid">
@@ -70,16 +73,15 @@ export default function ProfileEditor({ gallery }) {
         </div>
       </section>
 
-      <section className="dash-section">
+      <section id="contact" className="dash-section">
         <div className="dash-section__head">
-          <h3 className="dash-section__title">Contact</h3>
-          <p className="dash-section__hint">Links shown on your public profile.</p>
+          <h2 className="dash-section__title">Contact</h2>
         </div>
         <div className="dash-section__fields">
           <div className="form-grid">
             <label className="field">
               <span>Phone</span>
-              <input name="phone" defaultValue={gallery.phone || ''} />
+              <input type="tel" name="phone" defaultValue={gallery.phone || ''} />
             </label>
             <label className="field">
               <span>Email</span>
@@ -99,14 +101,13 @@ export default function ProfileEditor({ gallery }) {
         </div>
       </section>
 
-      <section className="dash-section">
+      <section id="about" className="dash-section">
         <div className="dash-section__head">
-          <h3 className="dash-section__title">Hours &amp; about</h3>
-          <p className="dash-section__hint">Opening hours (one line each) and a short description of your gallery.</p>
+          <h2 className="dash-section__title">Hours &amp; about</h2>
         </div>
         <div className="dash-section__fields">
           <label className="field">
-            <span>Opening hours</span>
+            <span>Opening hours (one per line)</span>
             <textarea name="opening_hours" rows={4} defaultValue={openingHours} placeholder={'Tue–Fri 11–6\nSat 11–4'} />
           </label>
           <label className="field">
@@ -116,14 +117,14 @@ export default function ProfileEditor({ gallery }) {
         </div>
       </section>
 
-      <section className="dash-section">
+      <section id="images" className="dash-section">
         <div className="dash-section__head">
-          <h3 className="dash-section__title">Images</h3>
-          <p className="dash-section__hint">A cover photo of your space leads your card and profile.</p>
+          <h2 className="dash-section__title">Images</h2>
         </div>
         <div className="dash-section__fields">
           <ImageUploadField
             name="cover_url"
+            onBusyChange={onUploadBusyChange}
             galleryId={gallery.id}
             initialUrl={gallery.cover_url || ''}
             label="Cover image"
@@ -132,19 +133,7 @@ export default function ProfileEditor({ gallery }) {
         </div>
       </section>
 
-      <div role="status" aria-live="polite">
-        {state?.error ? <p className="field-error">{state.error}</p> : null}
-        {state?.ok ? <p className="dash-ok">{state.message}</p> : null}
-      </div>
-
-      <div className="dash-form-bar">
-        <button className="btn btn--primary" type="submit" disabled={pending}>
-          {pending ? 'Saving…' : 'Save profile'}
-        </button>
-        <Link className="btn btn--text" href={`/gallery/${gallery.slug}`}>
-          View public page
-        </Link>
-      </div>
+      <EditorSaveBar {...barProps} label="Save profile" href={`/gallery/${gallery.slug}`} linkText="View public page" />
     </form>
   )
 }

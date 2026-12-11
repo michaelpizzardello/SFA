@@ -1,4 +1,6 @@
 import Link from 'next/link'
+import { getImageProps } from '../lib/media/images'
+import { safeImageSource } from '../lib/media/sources.mjs'
 import { addDaysISO, compareISO, formatDateRange, todayISOInSydney } from '../lib/utils/date'
 import { getExhibitionSlug, getExhibitionStatus, getGalleryBySlug } from '../lib/utils/exhibitions'
 import { splitTitle } from '../lib/utils/splitTitle'
@@ -25,6 +27,9 @@ function RelatedGrid({ items, galleries, today }) {
 
 export default function ExhibitionProfilePage({ exhibition, gallery, allExhibitions = [], allGalleries = [] }) {
   const status = getExhibitionStatus(exhibition)
+  const image = getImageProps(exhibition.imageUrl, 'detail')
+  const imageSource = safeImageSource(exhibition.imageUrl)
+  const animationSource = imageSource && /\.gif(?:$|[?#])/i.test(imageSource) ? imageSource : null
   const currentSlug = getExhibitionSlug(exhibition)
   const mapsHref = gallery?.address
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(gallery.address)}`
@@ -104,9 +109,12 @@ export default function ExhibitionProfilePage({ exhibition, gallery, allExhibiti
           </div>
         </header>
 
-        {exhibition.imageUrl ? (
+        {image.src ? (
           <figure className="exl-plate">
-            <img src={exhibition.imageUrl} alt={exhibition.title} decoding="async" />
+            <img {...image} alt={exhibition.title} decoding="async" />
+            {animationSource ? (
+              <figcaption><a className="link-arrow" href={animationSource}>View animation →</a></figcaption>
+            ) : null}
           </figure>
         ) : null}
 

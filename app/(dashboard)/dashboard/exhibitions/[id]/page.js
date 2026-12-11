@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic'
 
 export default async function EditExhibitionPage({ params }) {
   const { id } = await params
-  const { galleries } = await getOwnedGalleries()
+  const [{ galleries }, exhibition] = await Promise.all([getOwnedGalleries(), getExhibitionForOwner(id)])
   if (!galleries.length) {
     return (
       <section className="dash-panel">
@@ -16,7 +16,6 @@ export default async function EditExhibitionPage({ params }) {
     )
   }
 
-  const exhibition = await getExhibitionForOwner(id)
   const ownedIds = new Set(galleries.map((g) => g.id))
   // member_read could return another gallery's *published* row; only allow editing our own.
   if (!exhibition || !ownedIds.has(exhibition.gallery_id)) {

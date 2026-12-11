@@ -71,5 +71,17 @@
     .index-toolbar .view-toggle {
       display: none;
     }
+    .index-toolbar--exhibitions {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto;
+      gap: var(--space-2);
+      padding-block: var(--space-1);
+    }
+    .index-toolbar--exhibitions .field {
+      width: 100%;
+    }
+    .index-toolbar--exhibitions .view-toggle {
+      display: inline-flex;
+    }
   }
 }

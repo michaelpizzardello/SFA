@@ -17,9 +17,6 @@
     aspect-ratio: 3 / 2;
     background: var(--placeholder);
     overflow: hidden;
-    display: flex;
-    align-items: flex-end;
-    padding: var(--space-3);
   }
   .ex__img {
     position: absolute;
@@ -33,15 +30,6 @@
   .ex__img.loaded {
     opacity: 1;
   }
-  .ex__placeholder-label {
-    position: relative;
-    margin: auto; /* centered in the tile (§4.6) */
-    font: 400 var(--t-eyebrow) / 1 var(--font-mono), monospace;
-    text-transform: uppercase;
-    letter-spacing: 0.14em;
-    color: var(--ink-400);
-  }
-
   .ex__body {
     display: grid;
     gap: 4px;
@@ -86,6 +74,24 @@
     top: 0;
     right: -8px;
     margin-top: calc(66.667% - 6px);
+  }
+
+  /* An entry without a reproduction reads as a short catalogue notice. */
+  .ex--text {
+    border-top: 1px solid var(--ink-900);
+    min-width: 0;
+  }
+  .ex--text .ex__body {
+    padding-top: var(--space-4);
+    overflow-wrap: anywhere;
+  }
+  .ex--text .ex__title {
+    font-size: var(--t-h2);
+    line-height: 1.2;
+    margin-bottom: var(--space-2);
+  }
+  .ex--text .card-save {
+    margin-top: 0;
   }
 
   /* ---- list row (§4.7): media + star hidden; ≥768 two columns, facts right ---- */

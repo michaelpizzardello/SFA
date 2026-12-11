@@ -2,14 +2,14 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
-import { filterGalleries, getGalleryDirectoryData, getPrecinctOptions } from '../lib/utils/filters'
+import { usePathname, useSearchParams } from 'next/navigation'
+import { filterGalleries, getPrecinctOptions } from '../lib/utils/filters'
 import GalleryCard from './GalleryCard'
 import SearchField from './SearchField'
 import { useDialog } from './useDialog'
 import { IconList, IconGrid } from './icons/ViewIcons'
 
-export default function GalleriesPageClient({ galleries, exhibitions, initialFilters }) {
+export default function GalleriesPageClient({ galleries, initialFilters }) {
   const [search, setSearch] = useState(initialFilters.search)
   const [precinct, setPrecinct] = useState(initialFilters.precinct)
   const [sort, setSort] = useState(initialFilters.sort)
@@ -22,7 +22,6 @@ export default function GalleriesPageClient({ galleries, exhibitions, initialFil
   const sheetRef = useDialog(filtersOpen, closeFilters)
 
   const pathname = usePathname()
-  const router = useRouter()
   const searchParams = useSearchParams()
 
   const precinctOptions = useMemo(() => getPrecinctOptions(galleries), [galleries])
@@ -31,16 +30,15 @@ export default function GalleriesPageClient({ galleries, exhibitions, initialFil
     [galleries, precinct, search, sort]
   )
   const { rows, onNowCount } = useMemo(() => {
-    const base = getGalleryDirectoryData(filteredGalleries, exhibitions)
-    const withCurrent = base.filter((row) => (row.summary?.current || 0) > 0)
-    const scoped = onlyOnNow ? withCurrent : base
+    const withCurrent = filteredGalleries.filter((gallery) => gallery.summary.current > 0)
+    const scoped = onlyOnNow ? withCurrent : filteredGalleries
     // lean the index toward "what can I see now": galleries with a current show float up (stable, so
     // the chosen A–Z / precinct order is preserved within each group)
     const sorted = [...scoped].sort(
       (a, b) => Number((b.summary?.current || 0) > 0) - Number((a.summary?.current || 0) > 0)
     )
     return { rows: sorted, onNowCount: withCurrent.length }
-  }, [exhibitions, filteredGalleries, onlyOnNow])
+  }, [filteredGalleries, onlyOnNow])
 
   useEffect(() => {
     const params = new URLSearchParams(searchParams.toString())
@@ -52,9 +50,9 @@ export default function GalleriesPageClient({ galleries, exhibitions, initialFil
     else params.delete('sort')
     const next = params.toString()
     if (next !== searchParams.toString()) {
-      router.replace(next ? `${pathname}?${next}` : pathname, { scroll: false })
+      window.history.replaceState(null, '', (next ? `${pathname}?${next}` : pathname) + window.location.hash)
     }
-  }, [pathname, precinct, router, search, searchParams, sort])
+  }, [pathname, precinct, search, searchParams, sort])
 
   const applied = []
   if (precinct !== 'all') applied.push({ key: 'precinct', label: precinct })
@@ -116,13 +114,13 @@ export default function GalleriesPageClient({ galleries, exhibitions, initialFil
       {rows.length ? (
         view === 'grid' ? (
           <div className="card-grid">
-            {rows.map(({ gallery, summary }) => (
-              <GalleryCard key={gallery.id} gallery={gallery} summary={summary} />
+            {rows.map((gallery) => (
+              <GalleryCard key={gallery.id} gallery={gallery} summary={gallery.summary} />
             ))}
           </div>
         ) : (
           <ul className="gxi-list">
-            {rows.map(({ gallery, summary }) => (
+            {rows.map((gallery) => (
               <li key={gallery.id}>
                 <Link className="gxi-row" href={`/gallery/${encodeURIComponent(gallery.slug)}`}>
                   <span className="gxi-row__name">{gallery.name}</span>
@@ -131,7 +129,7 @@ export default function GalleriesPageClient({ galleries, exhibitions, initialFil
                       .filter(Boolean)
                       .filter((v, i, a) => a.indexOf(v) === i)
                       .join(' · ')}
-                    {summary?.current ? ` · ${summary.current} on now` : ''}
+                    {gallery.summary.current ? ` · ${gallery.summary.current} on now` : ''}
                   </span>
                 </Link>
               </li>

@@ -4,7 +4,7 @@ import { getOwnedGalleries } from '@/lib/data/dashboard'
 export const dynamic = 'force-dynamic'
 
 export default async function DashboardProfilePage() {
-  const { galleries } = await getOwnedGalleries()
+  const { galleries } = await getOwnedGalleries('profile')
   if (!galleries.length) {
     return (
       <section className="dash-panel">

@@ -208,9 +208,10 @@ Monogram/placeholder tiles inside a band swap to `--placeholder` to stay distinc
 are never rendered.
 
 ### 4.6 Exhibition card (grid) — the core primitive
-One markup serves grid and list (kept). Ladder (Ocula's exact order, ref_ocula-exh-index):
-1. **Media** — 3:2, `--placeholder` bg, radius 0, no border; `CardImage` fade-in (`--dur-3`)
-   kept. No image → precinct label centered, `--t-eyebrow` `--ink-400` (honest empty tile, kept).
+The shared exhibition card renders the selected view. Its caption follows this order:
+1. **Media**. Reproductions use a 3:2, square-edged slot with responsive sources.
+   An exhibition without a displayable image starts with a fine rule and a larger italic title.
+   Its precinct appears once, with the visit details.
 2. **Body** (padding-top 10px, 4px row gap; whole text block one `<a>`):
    - urgency line (current + endDate ≤7d only): existing "Closes today/tomorrow/in N days" —
      `--t-eyebrow` in `--ink-900`, above the artist line. Decision: **ink over accent** for this
@@ -250,7 +251,7 @@ Degradation: no image → precinct tile; no artist → 3-line ladder; no endDate
 text; card never shows status (section grouping carries it) except the ≤7-day urgency line.
 
 ### 4.7 Exhibition card (list row)
-Same markup inside `.index-list`: media + star hidden; row padding `--space-5` 0, hairline
+Inside `.index-list`, render only the caption. Omit the image and save control from the DOM. Row padding `--space-5` 0, hairline
 bottom. ≥768: 2-col grid — col 1 artist (13px UPPERCASE) + italic title 15px + gallery 13px;
 col 2 mono date + location right-aligned nowrap. Date-group headers: `--t-eyebrow` `--ink-500`,
 `--hairline-strong` bottom (kept).
@@ -352,7 +353,7 @@ actions row below).
 ### 4.19 Stat row
 Hairline-ruled N-col grid (1px gaps painted by `--hairline` bg — existing tile trick kept):
 cell = count `--t-stat` `--ink-900` + label `--t-eyebrow` `--ink-500`. Public home cells are
-links (hover `--surface-muted`); BOH cells static. Serves home window strip, dashboard stats,
+links (hover `--surface-muted`); BOH cells static. Serves dashboard stats,
 console stats — one primitive, one voice.
 
 ---
@@ -360,15 +361,14 @@ console stats — one primitive, one voice.
 ## 5. Per-screen specs
 
 ### 5.1 Home `/`
-1. **Hero carousel** (logic kept: 6 current-with-image, 5.5s, pause, swipe, dots 44px hits,
-   reduced-motion off). Lockup over scrim, Ocula hero grammar: eyebrow "On now" `--t-eyebrow`
-   white (drops "· Featured" — window vocabulary only; hero picks by has-image, not a flag) →
-   artist `--t-masthead` UPPERCASE white → *title* `--t-masthead-sub` italic → `gallery ·
-   dates` `--t-mono` white. 16:9 max-66vh desktop / 4:5 <768.
-   Fallback (zero imaged shows): white block — eyebrow "On in Sydney" + statement "Every
-   exhibition on in Sydney." `--t-masthead` (existing copy, code_shell-home).
-2. **Window strip** — §4.19 stat row, 2-col → 4-col ≥768; links `/whats-on(?when=)`; default
-   window links bare `/whats-on` (existing href logic).
+1. **Featured exhibitions**. Present the whole artwork in a 3:2 plate. At 900px it sits
+   beside the caption. On narrower screens the caption follows the artwork. Show status,
+   artist, italic title, gallery, dates and an exhibition link. Up to six image-backed
+   listings rotate every 5.5 seconds. Keep swipe, direct selection, pause and reduced-motion
+   support. Load the first image immediately and subsequent images on selection.
+   With zero eligible images the text fallback reads “Every exhibition on in Sydney.”
+2. **Time navigation**. Put the four named time windows and their counts in a ruled strip
+   with two columns on phones and four from 768px. The default window links to `/whats-on`.
 3. **"On now"** (white) — section-head + "See all on now →"; 8 cards, 2/3/4-up.
 4. **Band "Closing soon"** — 8 cards sorted by endDate; link → `?when=closing-soon`. Rendered
    only when non-empty (no hollow bands).
@@ -378,7 +378,7 @@ console stats — one primitive, one voice.
    empty `?when=opening-this-week`.
 6. **Band "Galleries"** — 8 gallery cards (current-show-first sort kept), "All galleries →".
 7. Footer (light).
-Mobile: strip 2-col, rails 2-up, hero 4:5. Degradation: sections with zero items don't render;
+Mobile: strip 2-col, rails 2-up, artwork above its caption. Degradation: sections with zero items don't render;
 hero degrades to fallback block. Deleted: `.section-head h2` serif leak (home.css:81), dead
 blocks (`.home-intro`, `.home-band`, `.home-precincts`, `.hero__count/__search/__actions`).
 
@@ -395,7 +395,7 @@ blocks (`.home-intro`, `.home-band`, `.home-precincts`, `.hero__count/__search/_
 6. Results — grid default 2/3/4-up; or list ledger with date groups. Full finite list, no
    pagination (Ocula's infinite scroll is pointless at SAF scale).
 7. Empty state §4.16 + "See what's on now" reset (kept).
-Mobile: toolbar wraps, search full row, rows scroll, grid 2-up. Degradation: cards per §4.6;
+Mobile: search, map and view switch share one toolbar row. Time and precinct tabs scroll. The grid is two-up. Degradation: cards per §4.6;
 zero results → empty state only when a filter is non-default (kept).
 
 ### 5.3 Galleries index `/galleries`
@@ -584,9 +584,7 @@ intent, not import-order accident. Leaflet's vendor CSS is unlayered and beats A
 regardless of specificity, so all Leaflet re-skins live in the equally-unlayered
 `vendor-overrides.css`, imported after everything.
 
-**Import order (`app/layout.js`):** leaflet + markercluster vendor CSS → `tokens.css` →
-`reset.css` → `type.css` → `layout.css` → `components/*` → `pages/*` → `vendor-overrides.css`
-→ `compat.css` (until Stage D).
+The root layout loads tokens, base styles, layout, shared components and public page styles. Auth, dashboard and console layouts load their own page styles. The map route loads Leaflet and markercluster CSS, then map styles and finally `vendor-overrides.css`.
 
 **Naming law (BEM-ish `block__elem--mod`, `is-*` state):**
 1. **Page files own only page-prefixed blocks** — `.home-*`, `.wo-*`, `.gxi-*` (galleries

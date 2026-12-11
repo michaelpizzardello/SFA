@@ -2,9 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { formatDateRange } from '../lib/utils/date'
-import { getExhibitionSlug } from '../lib/utils/exhibitions'
-import { splitTitle } from '../lib/utils/splitTitle'
+import { getImageProps } from '../lib/media/images'
 
 // Auto-rotating featured-exhibition banner (Ocula-style). Slides = [{exhibition, gallery}] with images.
 export default function HeroBanner({ slides }) {
@@ -49,7 +47,10 @@ export default function HeroBanner({ slides }) {
       failedIndicesRef.current.add(safeNextIndex)
       if (slideRequestRef.current === requestId) showSlide(safeNextIndex + 1)
     }
-    image.src = slides[safeNextIndex].exhibition.imageUrl
+    const { src, srcSet, sizes } = getImageProps(slides[safeNextIndex].imageUrl, 'hero')
+    image.sizes = sizes
+    image.srcset = srcSet
+    image.src = src
   }
 
   useEffect(() => {
@@ -91,38 +92,43 @@ export default function HeroBanner({ slides }) {
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
-      {slides.map(({ exhibition, gallery, status }, idx) => {
+      {slides.map((slide, idx) => {
         const active = idx === safeIndex
-        const { artist, title } = splitTitle(exhibition.artist, exhibition.title)
         return (
           <Link
-            key={exhibition.id}
-            href={`/exhibition/${encodeURIComponent(getExhibitionSlug(exhibition))}`}
+            key={slide.id}
+            href={slide.href}
+            prefetch={false}
             className={`home-hero__slide${active ? ' is-active' : ''}`}
             aria-hidden={!active}
             tabIndex={active ? 0 : -1}
           >
-            {loadedIndices.has(idx) ? (
-              <img
-                className="home-hero__img"
-                src={exhibition.imageUrl}
-                alt=""
-                decoding="async"
-                fetchPriority={idx === 0 ? 'high' : 'auto'}
-                onError={() => {
-                  failedIndicesRef.current.add(idx)
-                  if (idx === safeIndex) showSlide(idx + 1)
-                }}
-              />
-            ) : null}
-            <span className="home-hero__scrim" aria-hidden="true" />
+            <span className="home-hero__plate">
+              {loadedIndices.has(idx) ? (
+                <img
+                  {...getImageProps(slide.imageUrl, 'hero')}
+                  className="home-hero__img"
+                  alt=""
+                  decoding="async"
+                  fetchPriority={idx === 0 ? 'high' : 'auto'}
+                  onError={() => {
+                    failedIndicesRef.current.add(idx)
+                    if (idx === safeIndex) showSlide(idx + 1)
+                  }}
+                />
+              ) : null}
+            </span>
             <span className="home-hero__body">
-              <span className="home-hero__eyebrow">{status === 'upcoming' ? 'Opening this week' : 'On now'}</span>
-              {artist ? <span className="home-hero__artist">{artist}</span> : null}
-              <span className={`home-hero__title${artist ? '' : ' home-hero__title--solo'}`}>{title}</span>
-              <span className="home-hero__meta">
-                {(gallery?.name || exhibition.galleryName) + ' · ' + formatDateRange(exhibition.startDate, exhibition.endDate)}
+              <span className="home-hero__status">{slide.statusLabel}</span>
+              {slide.artist ? <span className="home-hero__artist">{slide.artist}</span> : null}
+              {slide.title ? (
+                <span className={`home-hero__title${slide.artist ? '' : ' home-hero__title--solo'}`}>{slide.title}</span>
+              ) : null}
+              <span className="home-hero__facts">
+                {slide.gallery ? <span className="home-hero__gallery">{slide.gallery}</span> : null}
+                <span className="home-hero__date">{slide.dates}</span>
               </span>
+              <span className="home-hero__link">View exhibition <span aria-hidden="true">→</span></span>
             </span>
           </Link>
         )
@@ -153,7 +159,7 @@ export default function HeroBanner({ slides }) {
           <div className="home-hero__dots" role="group" aria-label="Choose featured exhibition">
             {slides.map((s, idx) => (
               <button
-                key={s.exhibition.id}
+                key={s.id}
                 type="button"
                 aria-pressed={idx === safeIndex}
                 aria-label={`Show featured exhibition ${idx + 1} of ${count}`}

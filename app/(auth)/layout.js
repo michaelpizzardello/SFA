@@ -1,3 +1,4 @@
+import '../styles/pages/auth.css'
 import Link from 'next/link'
 
 // Auth routes have no public header/footer (SiteNav/SiteFooter return null), so the brand lives here —

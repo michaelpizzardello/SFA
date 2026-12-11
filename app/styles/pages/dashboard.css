@@ -61,7 +61,8 @@
     transition: color var(--dur-1) var(--ease);
   }
   .dash-nav__link:hover {
-    color: var(--ink-900);
+    color: var(--accent);
+    background: var(--band);
   }
   .dash-nav__link.is-active {
     color: var(--ink-900);
@@ -132,7 +133,7 @@
     .dash-nav__mobile-menu[open] summary {
       color: var(--ink-900);
     }
-    .dash-nav__mobile-menu[open] summary span[aria-hidden='true'] {
+    .dash-nav__mobile-menu[open] summary svg {
       transform: rotate(180deg);
     }
     .dash-nav__mobile-panel {
@@ -176,7 +177,14 @@
     display: grid;
     gap: var(--space-6);
     align-content: start;
-    max-width: 880px;
+    max-width: 1040px;
+    margin-inline: auto;
+    min-width: 0;
+  }
+
+  .dash-page-head {
+    align-items: center;
+    margin: 0;
   }
 
   @media (min-width: 1024px) {
@@ -191,9 +199,13 @@
       flex-wrap: nowrap;
       gap: var(--space-6);
       height: 100dvh;
-      padding: var(--space-6) var(--space-5);
+      padding: var(--space-7) var(--space-4) var(--space-5);
+      overflow-y: auto;
       border-bottom: 0;
       border-right: 1px solid var(--hairline);
+    }
+    .dash-nav__brand, .dash-nav__util {
+      padding-inline: var(--space-3);
     }
     .dash-nav__links {
       flex-direction: column;
@@ -205,6 +217,7 @@
       padding: 0 var(--space-3);
     }
     .dash-nav__link.is-active {
+      background: var(--surface-muted);
       box-shadow: inset 2px 0 0 0 var(--ink-900);
     }
     .dash-nav__util {
@@ -221,6 +234,20 @@
   /* ── dashboard home (§5.10) ── */
   .dash-stats {
     --stat-cols: 3;
+  }
+  .dash-recent__head, .dash-pages {
+    display: flex;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .dash-recent__head {
+    justify-content: space-between;
+  }
+  .dash-pages {
+    justify-content: flex-end;
+  }
+  .dash-pages > span {
+    margin-right: auto;
   }
   /* profile state as an eyebrow WORD in the count slot — never a badge */
   .dash-stat-word {
@@ -274,30 +301,83 @@
 
   /* ── dashboard exhibitions table (§5.11): thumb | title+facts | status | actions ── */
   .dash-extable {
-    --table-cols: 64px minmax(0, 1fr) auto auto;
     list-style: none;
     margin: 0;
     padding: 0;
+    border-top: 1px solid var(--hairline-strong);
+  }
+  .dash-extable__row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    border-bottom: 1px solid var(--hairline);
+    min-width: 0;
+  }
+  .dash-extable__edit {
+    display: grid;
+    grid-template-columns: 64px minmax(0, 1fr) 90px;
+    align-items: center;
+    gap: var(--space-4);
+    padding-block: var(--space-3);
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .dash-extable__edit:hover .table__primary {
+    color: var(--accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   .dash-extable__main {
     min-width: 0;
     display: grid;
-    gap: 2px;
+    gap: var(--space-1);
+    overflow-wrap: anywhere;
+  }
+  .dash-extable__publish {
+    width: 86px;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  @media (max-width: 600px) {
+    .dash-extable__edit {
+      grid-template-columns: 52px minmax(0, 1fr);
+      gap: var(--space-1) var(--space-3);
+    }
+    .dash-extable__edit .table__thumb {
+      width: 52px;
+      grid-row: 1 / span 2;
+    }
+    .dash-extable__edit .table__status {
+      grid-column: 2;
+      font: 500 var(--t-card-text) / 1.3 var(--font-text), sans-serif;
+      letter-spacing: normal;
+      text-transform: none;
+    }
+    .dash-extable__publish {
+      width: auto;
+      max-width: 85px;
+    }
   }
 
   /* ── forms (§5.12 exhibition, §5.13 profile) ── */
   .dash-form {
     display: grid;
     gap: var(--space-4);
-    max-width: 560px;
+    width: 100%;
+    min-width: 0;
+  }
+  .dash-editor-head {
+    display: grid;
+    gap: var(--space-2);
+    padding-bottom: var(--space-3);
   }
   .dash-form__back {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
     width: fit-content;
-    font: 400 var(--t-mono) / 1 var(--font-mono), monospace;
-    color: var(--ink-500);
+    font: 500 var(--t-card-text) / 1 var(--font-text), sans-serif;
+    color: var(--ink-700);
     transition: color var(--dur-1) var(--ease);
   }
   .dash-form__back:hover {
@@ -310,13 +390,69 @@
   .dash-form-bar {
     position: sticky;
     bottom: 0;
+    z-index: var(--z-toolbar);
     display: flex;
     align-items: center;
-    gap: var(--space-5);
+    flex-wrap: wrap;
+    gap: var(--space-2) var(--space-4);
     margin-top: var(--space-2);
-    padding: var(--space-4) 0;
+    padding: var(--space-3) 0 max(var(--space-3), env(safe-area-inset-bottom));
     background: var(--paper);
     border-top: 1px solid var(--hairline);
+  }
+  .dash-form-bar__status:empty {
+    display: none;
+  }
+  .dash-form-bar__status {
+    flex-basis: 100%;
+  }
+  .dash-editor-columns, .dash-editor-fields, .dash-editor-media {
+    display: grid;
+    min-width: 0;
+    gap: var(--space-5);
+    align-content: start;
+  }
+  .dash-visibility {
+    min-height: 44px;
+  }
+  .dash-editor-columns {
+    border-top: 1px solid var(--hairline);
+    padding-top: var(--space-5);
+  }
+  .dash-section-links {
+    display: flex;
+    gap: var(--space-5);
+    overflow-x: auto;
+    border-block: 1px solid var(--hairline);
+  }
+  .dash-section-links a {
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+    font: 500 var(--t-card-text) / 1.3 var(--font-text), sans-serif;
+  }
+  .dash-section-links a:hover {
+    color: var(--accent);
+  }
+  .dash-section-links a:focus-visible {
+    outline-offset: -2px;
+  }
+  .dash-date-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dash-date-pair input, .dash-date-pair label {
+    min-width: 0;
+  }
+  @media (min-width: 1024px) {
+    .dash-editor-columns {
+      grid-template-columns: minmax(0, 1.65fr) minmax(210px, 1fr);
+      gap: var(--space-7);
+    }
+    .dash-editor-media {
+      padding-left: var(--space-5);
+      border-left: 1px solid var(--hairline);
+    }
   }
   .dash-ok {
     font: 500 var(--t-card-text) / 1.4 var(--font-text), sans-serif;
@@ -331,13 +467,13 @@
 
   /* sectioned settings form (§5.13): head col | fields col, hairlines not boxes */
   .dash-form--settings {
-    max-width: 880px;
     gap: var(--space-2);
   }
   .dash-section {
     display: grid;
     gap: var(--space-4);
-    padding: var(--space-7) 0;
+    padding: var(--space-6) 0;
+    scroll-margin-top: calc(var(--header-h) + var(--space-4));
     border-top: 1px solid var(--hairline);
   }
   .dash-section:first-of-type {
@@ -361,6 +497,7 @@
   .dash-section__fields {
     display: grid;
     gap: var(--space-4);
+    min-width: 0;
     align-content: start;
   }
   @media (min-width: 1024px) {
@@ -386,6 +523,7 @@
     border: 1px solid var(--hairline);
   }
   .dash-upload__file {
+    max-width: 100%;
     min-height: 44px;
     font: 400 var(--t-card-text) / 1.4 var(--font-text), sans-serif;
     color: var(--ink-500);

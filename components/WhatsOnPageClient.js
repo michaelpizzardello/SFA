@@ -2,11 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import { formatDate, todayISOInSydney } from '../lib/utils/date'
-import { filterExhibitions, getPrecinctOptions } from '../lib/utils/filters'
-import { getExhibitionStatus, getGalleryBySlug } from '../lib/utils/exhibitions'
-import { DEFAULT_WINDOW, TIME_WINDOWS, getWindowLabel, normalizeWindow } from '../lib/utils/windows'
+import { filterExhibitions, getPrecinctOptions, samePrecinct } from '../lib/utils/filters'
+import { getExhibitionStatus } from '../lib/utils/exhibitions'
+import { DEFAULT_WINDOW, TIME_WINDOWS, countTimeWindows, getWindowLabel, normalizeWindow } from '../lib/utils/windows'
 import ExhibitionCard from './ExhibitionCard'
 import SearchField from './SearchField'
 import { IconList, IconGrid } from './icons/ViewIcons'
@@ -28,13 +28,13 @@ export default function WhatsOnPageClient({ galleries, exhibitions, initialFilte
   const [precinctRailEdges, setPrecinctRailEdges] = useState({ left: false, right: false })
 
   const pathname = usePathname()
-  const router = useRouter()
   const searchParams = useSearchParams()
   const searchParamsKey = searchParams.toString()
   const syncingFromUrl = useRef(false)
   const precinctRailRef = useRef(null)
   const today = todayISOInSydney()
 
+  const galleryBySlug = useMemo(() => new Map(galleries.map((gallery) => [gallery.slug, gallery])), [galleries])
   const precinctOptions = useMemo(() => getPrecinctOptions(galleries), [galleries])
 
   useEffect(() => {
@@ -87,12 +87,11 @@ export default function WhatsOnPageClient({ galleries, exhibitions, initialFilte
   // Live <sup> counts per window, computed from the precinct-filtered set (§4.13) so the
   // numbers stay honest whichever precinct pivot is active.
   const windowCounts = useMemo(() => {
-    const counts = {}
-    for (const w of TIME_WINDOWS) {
-      counts[w.slug] = filterExhibitions(galleries, exhibitions, { search: '', precinct, when: w.slug }).length
-    }
-    return counts
-  }, [exhibitions, galleries, precinct])
+    const rows = precinct === 'all' ? exhibitions : exhibitions.filter(
+      exhibition => samePrecinct(galleryBySlug.get(exhibition.gallerySlug)?.precinct, precinct)
+    )
+    return countTimeWindows(rows, today)
+  }, [exhibitions, galleryBySlug, precinct, today])
 
   // Reconcile same-route navigations (global search and browser Back) before the local
   // filter-to-URL effect can re-assert stale client state.
@@ -101,7 +100,7 @@ export default function WhatsOnPageClient({ galleries, exhibitions, initialFilte
     const nextWhen = normalizeWindow(params.get('when'))
     const nextPrecinct = params.get('precinct') || 'all'
     const nextSearch = params.get('search') || ''
-    if (nextWhen === when && nextPrecinct === precinct && nextSearch === search) return
+    if (nextWhen === when && nextPrecinct === precinct && nextSearch === search.trim()) return
 
     syncingFromUrl.current = true
     setWhen(nextWhen)
@@ -128,9 +127,9 @@ export default function WhatsOnPageClient({ galleries, exhibitions, initialFilte
     params.delete('galleries')
     const next = params.toString()
     if (next !== searchParams.toString()) {
-      router.replace(next ? `${pathname}?${next}` : pathname, { scroll: false })
+      window.history.replaceState(null, '', (next ? `${pathname}?${next}` : pathname) + window.location.hash)
     }
-  }, [pathname, precinct, router, search, searchParams, when])
+  }, [pathname, precinct, search, searchParams, when])
 
   const mapHref = useMemo(() => {
     const params = new URLSearchParams()
@@ -222,7 +221,7 @@ export default function WhatsOnPageClient({ galleries, exhibitions, initialFilte
         ))}
       </div>
 
-      <div className="index-toolbar">
+      <div className="index-toolbar index-toolbar--exhibitions">
         <SearchField
           placeholder="Search exhibitions, artists, galleries"
           value={search}
@@ -272,8 +271,9 @@ export default function WhatsOnPageClient({ galleries, exhibitions, initialFilte
                 {group.items.map((exhibition) => (
                   <li key={exhibition.id}>
                     <ExhibitionCard
+                      list
                       exhibition={exhibition}
-                      gallery={getGalleryBySlug(galleries, exhibition.gallerySlug)}
+                      gallery={galleryBySlug.get(exhibition.gallerySlug)}
                       status={getExhibitionStatus(exhibition, today)}
                       returnHref={listReturnHref}
                       returnLabel={windowLabel}
@@ -289,7 +289,7 @@ export default function WhatsOnPageClient({ galleries, exhibitions, initialFilte
               <ExhibitionCard
                 key={exhibition.id}
                 exhibition={exhibition}
-                gallery={getGalleryBySlug(galleries, exhibition.gallerySlug)}
+                gallery={galleryBySlug.get(exhibition.gallerySlug)}
                 status={getExhibitionStatus(exhibition, today)}
                 returnHref={listReturnHref}
                 returnLabel={windowLabel}

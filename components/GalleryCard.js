@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { safeImageSource } from '../lib/media/sources.mjs'
 import CardImage from './CardImage'
 import SaveButton from './SaveButton'
 
@@ -12,7 +13,7 @@ function monogram(name) {
 // §4.8: cover or monogram tile (never logoUrl — field dead across all galleries),
 // plain sentence-case name, mono "precinct · suburb", mono on-view line (omitted when neither).
 export default function GalleryCard({ gallery, summary }) {
-  const image = gallery.coverUrl
+  const image = safeImageSource(gallery.coverUrl)
   const sub = [gallery.precinct, gallery.suburb].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join(' · ')
   const onView = summary?.current
     ? `${summary.current} show${summary.current > 1 ? 's' : ''} on now`

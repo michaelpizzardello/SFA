@@ -1,4 +1,10 @@
+import 'leaflet/dist/leaflet.css'
+import 'leaflet.markercluster/dist/MarkerCluster.css'
+import 'leaflet.markercluster/dist/MarkerCluster.Default.css'
+import '../styles/pages/map.css'
+import '../styles/vendor-overrides.css'
 import MapPageClient from '../../components/MapPageClient'
+import { browseExhibitions, browseGalleries } from '../../lib/data/browse'
 import { loadSiteData } from '../../lib/data/loadData'
 import {
   normalizeQueryString,
@@ -36,6 +42,6 @@ export default async function MapPage({ searchParams }) {
   }
 
   return (
-    <MapPageClient galleries={data.galleries} exhibitions={data.exhibitions} initialFilters={initialFilters} />
+    <MapPageClient galleries={browseGalleries(data.galleries, { map: true })} exhibitions={browseExhibitions(data.exhibitions, { map: true })} initialFilters={initialFilters} />
   )
 }

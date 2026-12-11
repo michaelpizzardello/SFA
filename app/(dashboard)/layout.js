@@ -1,3 +1,4 @@
+import '../styles/pages/dashboard.css'
 import DashboardNav from '@/components/dashboard/DashboardNav'
 import { getAuthContext } from '@/lib/auth/roles'
 

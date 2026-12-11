@@ -1,10 +1,11 @@
 import Link from 'next/link'
+import ExhibitionList from '@/components/dashboard/ExhibitionList'
 import { getOwnedGalleries, getGalleryExhibitions } from '@/lib/data/dashboard'
 
 export const dynamic = 'force-dynamic'
 
 export default async function DashboardOverview() {
-  const { user, galleries } = await getOwnedGalleries()
+  const { user, galleries } = await getOwnedGalleries('overview')
 
   if (!galleries.length) {
     return (
@@ -19,29 +20,28 @@ export default async function DashboardOverview() {
   }
 
   const gallery = galleries[0]
-  const exhibitions = await getGalleryExhibitions(gallery.id)
-  const publishedCount = exhibitions.filter((e) => e.published).length
+  const { exhibitions, total, published } = await getGalleryExhibitions(gallery.id, { limit: 3 })
 
   const checklist = []
-  if (!gallery.about) checklist.push({ label: 'Add an About description', href: '/dashboard/profile' })
-  if (!gallery.cover_url && !gallery.logo_url) checklist.push({ label: 'Upload a cover image', href: '/dashboard/profile' })
-  if (gallery.latitude == null || gallery.longitude == null) checklist.push({ label: 'Set your map location', href: '/dashboard/profile' })
-  if (!exhibitions.length) checklist.push({ label: 'Add your first exhibition', href: '/dashboard/exhibitions/new' })
+  if (!gallery.about) checklist.push({ label: 'Add an About description', href: '/dashboard/profile#about' })
+  if (!gallery.cover_url && !gallery.logo_url) checklist.push({ label: 'Upload a cover image', href: '/dashboard/profile#images' })
+  if (gallery.latitude == null || gallery.longitude == null) checklist.push({ label: 'Set your map location', href: '/dashboard/profile#location' })
+  const profileIncomplete = checklist.length > 0
+  if (!total) checklist.push({ label: 'Add your first exhibition', href: '/dashboard/exhibitions/new' })
 
   // Single clear primary action, driven by setup state (Artsy partner-dashboard pattern).
-  const profileIncomplete = !gallery.about || (!gallery.cover_url && !gallery.logo_url) || gallery.latitude == null || gallery.longitude == null
   const primary = profileIncomplete
     ? { href: '/dashboard/profile', label: 'Complete your profile' }
     : { href: '/dashboard/exhibitions/new', label: 'Add exhibition' }
 
   return (
     <section className="dash-panel">
-      <div className="page-head">
+      <div className="page-head dash-page-head">
         <div className="page-head__main">
           <p className="page-head__kicker">{gallery.precinct}</p>
           <h1 className="page-head__title">{gallery.name}</h1>
         </div>
-        <Link className="btn btn--primary page-head__action" href={primary.href}>
+        <Link className="btn btn--primary" href={primary.href}>
           {primary.label}
         </Link>
       </div>
@@ -54,11 +54,11 @@ export default async function DashboardOverview() {
 
       <div className="stat-row dash-stats">
         <div className="stat-cell">
-          <span className="stat-cell__count">{exhibitions.length}</span>
+          <span className="stat-cell__count">{total}</span>
           <span className="stat-cell__label">Exhibitions</span>
         </div>
         <div className="stat-cell">
-          <span className="stat-cell__count">{publishedCount}</span>
+          <span className="stat-cell__count">{published}</span>
           <span className="stat-cell__label">Published</span>
         </div>
         <div className="stat-cell">
@@ -80,10 +80,18 @@ export default async function DashboardOverview() {
         </div>
       ) : null}
 
+      {exhibitions.length > 0 && (
+        <section className="dash-recent" aria-labelledby="dashboard-exhibitions">
+          <div className="dash-recent__head">
+            <h2 className="dash-section__title" id="dashboard-exhibitions">Exhibitions</h2>
+            <Link className="btn btn--text" href="/dashboard/exhibitions">View all</Link>
+          </div>
+          <ExhibitionList exhibitions={exhibitions} />
+        </section>
+      )}
+
       <div className="dash-actions">
-        <Link className="action-link" href="/dashboard/exhibitions">
-          Manage exhibitions
-        </Link>
+        {!exhibitions.length && <Link className="action-link" href="/dashboard/exhibitions">Manage exhibitions</Link>}
         <Link className="action-link" href="/dashboard/profile">
           Edit profile
         </Link>

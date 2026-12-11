@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { usePathname, useSearchParams } from 'next/navigation'
 import BackLinkButton from './BackLinkButton'
 import FilterSlidersIcon from './icons/FilterSlidersIcon'
 import SearchField from './SearchField'
@@ -226,7 +226,6 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
   const [selectionIsDragging, setSelectionIsDragging] = useState(false)
 
   const pathname = usePathname()
-  const router = useRouter()
   const searchParams = useSearchParams()
   const mapReturnHref = `${pathname}${searchParams.toString() ? `?${searchParams.toString()}` : ''}`
   const closeFilters = useCallback(() => setFiltersOpen(false), [])
@@ -456,7 +455,7 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
     const currentQuery = searchParams.toString()
 
     if (nextQuery !== currentQuery) {
-      router.replace(`${pathname}?${nextQuery}`, { scroll: false })
+      window.history.replaceState(null, '', `${pathname}?${nextQuery}${window.location.hash}`)
     }
   }, [
     areaEnabled,
@@ -464,7 +463,6 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
     mapView,
     pathname,
     precinct,
-    router,
     search,
     searchParams,
     selectedSlug,

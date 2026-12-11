@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { formatDateRange } from '../lib/utils/date'
 import { getExhibitionSlug } from '../lib/utils/exhibitions'
 import { splitTitle } from '../lib/utils/splitTitle'
+import { safeImageSource } from '../lib/media/sources.mjs'
 import CardImage from './CardImage'
 import ExhibitionCard from './ExhibitionCard'
 import FollowButton from './FollowButton'
@@ -79,7 +80,7 @@ export default function GalleryProfilePage({ gallery, groupedExhibitions }) {
     }
   ].filter(Boolean)
 
-  const cover = gallery.coverUrl
+  const cover = safeImageSource(gallery.coverUrl)
   const { current, upcoming, past } = groupedExhibitions
   const hasExhibitions = current.length || upcoming.length || past.length
   const locationLine = sub || gallery.suburb || ''
@@ -102,7 +103,7 @@ export default function GalleryProfilePage({ gallery, groupedExhibitions }) {
 
         {cover ? (
           <div className="gxp-cover">
-            <CardImage className="gxp-cover__img" src={cover} />
+            <CardImage className="gxp-cover__img" src={cover} variant="cover" />
           </div>
         ) : null}
 

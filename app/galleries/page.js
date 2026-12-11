@@ -1,4 +1,5 @@
 import GalleriesPageClient from '../../components/GalleriesPageClient'
+import { getGalleryDirectoryData } from '../../lib/utils/filters'
 import { loadSiteData } from '../../lib/data/loadData'
 import { normalizeQueryString, normalizeSort } from '../../lib/utils/map'
 
@@ -14,7 +15,12 @@ export default async function GalleriesPage({ searchParams }) {
     sort: normalizeSort(normalizeQueryString(params.sort))
   }
 
+  const galleries = getGalleryDirectoryData(data.galleries, data.exhibitions).map(({ gallery, summary }) => {
+    const { id, slug, name, suburb, precinct, address, coverUrl } = gallery
+    return { id, slug, name, suburb, precinct, address, coverUrl, summary }
+  })
+
   return (
-    <GalleriesPageClient galleries={data.galleries} exhibitions={data.exhibitions} initialFilters={initialFilters} />
+    <GalleriesPageClient galleries={galleries} initialFilters={initialFilters} />
   )
 }

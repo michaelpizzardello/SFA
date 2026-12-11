@@ -1,12 +1,12 @@
-'use client'
-
 import Link from 'next/link'
-import { compareISO, formatDate, todayISOInSydney } from '../lib/utils/date'
-import { getExhibitionSlug, getExhibitionStatus, getGalleryBySlug } from '../lib/utils/exhibitions'
-import { DEFAULT_WINDOW, TIME_WINDOWS, matchesWindow } from '../lib/utils/windows'
+import { compareISO, formatDate, formatDateRange, todayISOInSydney } from '../lib/utils/date'
+import { getExhibitionSlug, getExhibitionStatus } from '../lib/utils/exhibitions'
+import { DEFAULT_WINDOW, TIME_WINDOWS, countTimeWindows, windowPredicate } from '../lib/utils/windows'
 import ExhibitionCard from './ExhibitionCard'
 import GalleryCard from './GalleryCard'
 import HeroBanner from './HeroBanner'
+import { safeImageSource } from '../lib/media/sources.mjs'
+import { splitTitle } from '../lib/utils/splitTitle'
 import { getHomeHeroRows } from '../lib/utils/homeFeatures'
 
 const imageFirst = (a, b) => Number(Boolean(b.exhibition.imageUrl)) - Number(Boolean(a.exhibition.imageUrl))
@@ -18,9 +18,10 @@ function windowHref(slug) {
 export default function HomePage({ galleries, exhibitions }) {
   const today = todayISOInSydney()
 
+  const galleryBySlug = new Map(galleries.map((gallery) => [gallery.slug, gallery]))
   const withMeta = exhibitions.map((exhibition) => ({
     exhibition,
-    gallery: getGalleryBySlug(galleries, exhibition.gallerySlug),
+    gallery: galleryBySlug.get(exhibition.gallerySlug),
     status: getExhibitionStatus(exhibition, today)
   }))
 
@@ -31,19 +32,28 @@ export default function HomePage({ galleries, exhibitions }) {
     .filter((r) => r.status === 'upcoming')
     .sort((a, b) => compareISO(a.exhibition.startDate, b.exhibition.startDate))
 
-  const featured = getHomeHeroRows(withMeta, today)
+  const eligibleHeroRows = withMeta.filter(({ exhibition }) => safeImageSource(exhibition.imageUrl))
+  const featured = getHomeHeroRows(eligibleHeroRows, today).map(({ exhibition, gallery, status }) => ({
+    id: exhibition.id,
+    href: `/exhibition/${encodeURIComponent(getExhibitionSlug(exhibition))}`,
+    imageUrl: exhibition.imageUrl,
+    ...splitTitle(exhibition.artist, exhibition.title),
+    gallery: gallery?.name || exhibition.galleryName,
+    dates: formatDateRange(exhibition.startDate, exhibition.endDate),
+    statusLabel: status === 'upcoming' ? 'Opening this week' : 'On now'
+  }))
 
   // Live count per window — turns the quick-nav into a digest of the city, and teaches the IA.
-  const windowCounts = Object.fromEntries(
-    TIME_WINDOWS.map((w) => [w.slug, exhibitions.filter((e) => matchesWindow(e, w.slug, today)).length])
-  )
+  const windowCounts = countTimeWindows(exhibitions, today)
+  const closesSoon = windowPredicate('closing-soon', today)
+  const opensThisWeek = windowPredicate('opening-this-week', today)
 
   const closingSoon = current
-    .filter((r) => matchesWindow(r.exhibition, 'closing-soon', today))
+    .filter((r) => closesSoon(r.exhibition))
     .sort((a, b) => compareISO(a.exhibition.endDate, b.exhibition.endDate))
     .slice(0, 8)
 
-  const openingThisWeek = upcoming.filter((r) => matchesWindow(r.exhibition, 'opening-this-week', today))
+  const openingThisWeek = upcoming.filter((r) => opensThisWeek(r.exhibition))
   const openingRows = (openingThisWeek.length ? openingThisWeek : upcoming).slice(0, 8)
   const openingTitle = openingThisWeek.length ? 'Opening this week' : 'Opening soon'
   // Fallback rows are generic upcoming shows, so the fallback link goes to the full listing —
@@ -57,8 +67,13 @@ export default function HomePage({ galleries, exhibitions }) {
 
   return (
     <>
-      {featured.length ? <HeroBanner slides={featured} /> : null}
       <div className="container">
+        {featured.length ? (
+          <>
+            <h1 className="visually-hidden">Exhibitions in Sydney</h1>
+            <HeroBanner slides={featured} />
+          </>
+        ) : null}
         {!featured.length ? (
           <section className="home-fallback">
             <p className="u-eyebrow">On in Sydney</p>
@@ -67,17 +82,17 @@ export default function HomePage({ galleries, exhibitions }) {
         ) : null}
 
         {/* TIME SPINE — the structural hinge: four named windows, each a live count of the city */}
-        <nav className="stat-row home-windows" aria-label="Browse by when">
+        <nav className="home-windows" aria-label="Browse by when">
           {TIME_WINDOWS.map((w) => (
-            <Link key={w.slug} className="stat-cell" href={windowHref(w.slug)}>
-              <span className="stat-cell__count">{windowCounts[w.slug]}</span>
-              <span className="stat-cell__label">{w.label}</span>
+            <Link key={w.slug} className="home-windows__link" href={windowHref(w.slug)}>
+              <span>{w.short}</span>
+              <span className="home-windows__count">{windowCounts[w.slug]}</span>
             </Link>
           ))}
         </nav>
 
         {current.length ? (
-          <section className="section">
+          <section className="section home-section">
             <header className="section-head">
               <h2>On now</h2>
               <Link className="link-arrow" href={windowHref('on-now')}>
@@ -96,7 +111,7 @@ export default function HomePage({ galleries, exhibitions }) {
       {closingSoon.length ? (
         <div className="band home-alt">
           <div className="container">
-            <section className="section">
+            <section className="section home-section">
               <header className="section-head">
                 <h2>Closing soon</h2>
                 <Link className="link-arrow" href={windowHref('closing-soon')}>
@@ -115,7 +130,7 @@ export default function HomePage({ galleries, exhibitions }) {
 
       {openingRows.length ? (
         <div className="container">
-          <section className="section">
+          <section className="section home-section">
             <header className="section-head">
               <h2>{openingTitle}</h2>
               <Link className="link-arrow" href={openingHref}>
@@ -143,7 +158,7 @@ export default function HomePage({ galleries, exhibitions }) {
       {galleryCards.length ? (
         <div className="band home-alt">
           <div className="container">
-            <section className="section">
+            <section className="section home-section">
               <header className="section-head">
                 <h2>Galleries</h2>
                 <Link className="link-arrow" href="/galleries">
