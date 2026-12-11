@@ -1,10 +1,11 @@
 import Link from 'next/link'
-import { compareISO, formatDate, formatDateRange, todayISOInSydney } from '../lib/utils/date'
+import { compareISO, formatDateRange, todayISOInSydney } from '../lib/utils/date'
 import { getExhibitionSlug, getExhibitionStatus } from '../lib/utils/exhibitions'
 import { DEFAULT_WINDOW, TIME_WINDOWS, countTimeWindows, windowPredicate } from '../lib/utils/windows'
 import ExhibitionCard from './ExhibitionCard'
 import GalleryCard from './GalleryCard'
-import HeroBanner from './HeroBanner'
+import FeaturedExhibition from './FeaturedExhibition'
+import OpeningProgramme from './OpeningProgramme'
 import { safeImageSource } from '../lib/media/sources.mjs'
 import { splitTitle } from '../lib/utils/splitTitle'
 import { getHomeHeroRows } from '../lib/utils/homeFeatures'
@@ -17,6 +18,9 @@ function windowHref(slug) {
 
 export default function HomePage({ galleries, exhibitions }) {
   const today = todayISOInSydney()
+  const editionDate = new Intl.DateTimeFormat('en-AU', {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'
+  }).format(new Date(today + 'T12:00:00Z'))
 
   const galleryBySlug = new Map(galleries.map((gallery) => [gallery.slug, gallery]))
   const withMeta = exhibitions.map((exhibition) => ({
@@ -33,14 +37,13 @@ export default function HomePage({ galleries, exhibitions }) {
     .sort((a, b) => compareISO(a.exhibition.startDate, b.exhibition.startDate))
 
   const eligibleHeroRows = withMeta.filter(({ exhibition }) => safeImageSource(exhibition.imageUrl))
-  const featured = getHomeHeroRows(eligibleHeroRows, today).map(({ exhibition, gallery, status }) => ({
+  const featured = getHomeHeroRows(eligibleHeroRows, today).map(({ exhibition, gallery }) => ({
     id: exhibition.id,
     href: `/exhibition/${encodeURIComponent(getExhibitionSlug(exhibition))}`,
     imageUrl: exhibition.imageUrl,
     ...splitTitle(exhibition.artist, exhibition.title),
     gallery: gallery?.name || exhibition.galleryName,
-    dates: formatDateRange(exhibition.startDate, exhibition.endDate),
-    statusLabel: status === 'upcoming' ? 'Opening this week' : 'On now'
+    dates: formatDateRange(exhibition.startDate, exhibition.endDate)
   }))
 
   // Live count per window — turns the quick-nav into a digest of the city, and teaches the IA.
@@ -68,17 +71,26 @@ export default function HomePage({ galleries, exhibitions }) {
   return (
     <>
       <div className="container">
-        {featured.length ? (
-          <>
-            <h1 className="visually-hidden">Exhibitions in Sydney</h1>
-            <HeroBanner slides={featured} />
-          </>
-        ) : null}
-        {!featured.length ? (
-          <section className="home-fallback">
-            <p className="u-eyebrow">On in Sydney</p>
-            <h1 className="home-fallback__statement">Every exhibition on in Sydney.</h1>
-          </section>
+        <header className="edition-masthead">
+          <h1>Sydney Art Finder</h1>
+          <time dateTime={today}>{editionDate}</time>
+        </header>
+        {featured.length || openingRows.length ? (
+          <div className={`edition-front${featured.length && openingRows.length ? '' : ' edition-front--single'}`}>
+            {featured.length > 0 && (
+              <section className="edition-features" aria-labelledby="edition-features">
+                <h2 className="edition-section-title" id="edition-features">Featured exhibitions</h2>
+                <div className="edition-pair">
+                  {featured.slice(0, 2).map((show, index) => (
+                    <FeaturedExhibition key={show.id} show={show} lead={index === 0} />
+                  ))}
+                </div>
+              </section>
+            )}
+            {openingRows.length > 0 && (
+              <OpeningProgramme rows={openingRows} heading={openingTitle} href={openingHref} />
+            )}
+          </div>
         ) : null}
 
         {/* TIME SPINE — the structural hinge: four named windows, each a live count of the city */}
@@ -90,6 +102,15 @@ export default function HomePage({ galleries, exhibitions }) {
             </Link>
           ))}
         </nav>
+
+        {featured.length > 2 && (
+          <section className="edition-more" aria-labelledby="more-features">
+            <h2 className="edition-section-title" id="more-features">More featured exhibitions</h2>
+            <div className="edition-more__grid">
+              {featured.slice(2).map(show => <FeaturedExhibition key={show.id} show={show} compact />)}
+            </div>
+          </section>
+        )}
 
         {current.length ? (
           <section className="section home-section">
@@ -125,33 +146,6 @@ export default function HomePage({ galleries, exhibitions }) {
               </div>
             </section>
           </div>
-        </div>
-      ) : null}
-
-      {openingRows.length ? (
-        <div className="container">
-          <section className="section home-section">
-            <header className="section-head">
-              <h2>{openingTitle}</h2>
-              <Link className="link-arrow" href={openingHref}>
-                All →
-              </Link>
-            </header>
-            <ul className="home-opening">
-              {openingRows.map(({ exhibition, gallery }) => (
-                <li key={exhibition.id}>
-                  <Link className="home-opening__row" href={`/exhibition/${encodeURIComponent(getExhibitionSlug(exhibition))}`}>
-                    <span className="home-opening__date">{formatDate(exhibition.startDate)}</span>
-                    <span>
-                      <span className="home-opening__title">{exhibition.title}</span>
-                      <br />
-                      <span className="home-opening__gallery">{gallery?.name || exhibition.galleryName}</span>
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
         </div>
       ) : null}
 

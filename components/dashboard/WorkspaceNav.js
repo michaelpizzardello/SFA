@@ -54,8 +54,8 @@ export default function WorkspaceNav({ home, brand, label, subtitle, links, util
       {destinations}
       {utilities}
       <details ref={menuRef} className="dash-nav__mobile-menu" onKeyDown={handleMenuKey}>
-        <summary aria-label={`${selected?.[1] || label} menu`}>
-          <span>{selected?.[1] || label}</span>
+        <summary aria-label="Workspace menu">
+          <span>Menu</span>
           <svg aria-hidden="true" width="14" height="14" fill="none" viewBox="0 0 14 14">
             <path d="m3 5 4 4 4-4" stroke="currentColor" strokeWidth="1.5" />
           </svg>
@@ -63,7 +63,6 @@ export default function WorkspaceNav({ home, brand, label, subtitle, links, util
         <div className="dash-nav__mobile-panel" onClick={(event) => {
           if (event.target.closest('a')) menuRef.current.open = false
         }}>
-          {destinations}
           {utilities}
         </div>
       </details>

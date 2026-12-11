@@ -2,8 +2,8 @@ import WorkspaceNav from './WorkspaceNav'
 
 const LINKS = [
   ['/dashboard', 'Overview'],
-  ['/dashboard/profile', 'Profile'],
-  ['/dashboard/exhibitions', 'Exhibitions']
+  ['/dashboard/exhibitions', 'Exhibitions'],
+  ['/dashboard/profile', 'Profile']
 ]
 
 export default function DashboardNav({ isSuperAdmin = false }) {

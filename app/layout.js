@@ -38,7 +38,7 @@ import SiteFooter from '../components/SiteFooter'
 const fraunces = Fraunces({
   subsets: ['latin'],
   variable: '--font-display',
-  weight: ['400', '500'],
+  weight: 'variable',
   style: ['normal', 'italic'],
   display: 'swap'
 })
@@ -46,14 +46,14 @@ const fraunces = Fraunces({
 const manrope = Manrope({
   subsets: ['latin'],
   variable: '--font-text',
-  weight: ['400', '500', '600'],
+  weight: 'variable',
   display: 'swap'
 })
 
 const mono = Spline_Sans_Mono({
   subsets: ['latin'],
   variable: '--font-mono',
-  weight: ['400', '500'],
+  weight: 'variable',
   display: 'swap'
 })
 

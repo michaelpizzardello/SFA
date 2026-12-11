@@ -1,3 +1,4 @@
+import '@/app/styles/pages/gallery-settings.css'
 import ProfileEditor from '@/components/dashboard/ProfileEditor'
 import { getOwnedGalleries } from '@/lib/data/dashboard'
 

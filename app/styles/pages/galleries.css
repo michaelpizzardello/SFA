@@ -14,6 +14,13 @@
     margin-bottom: var(--space-5);
   }
 
+  .gxi .index-toolbar { gap: var(--space-4); margin-bottom: 0; }
+  .gxi .index-toolbar .view-toggle { margin-left: auto; }
+  @media (max-width: 767px) {
+    .gxi .index-toolbar { gap: 0 var(--space-4); padding-block: var(--space-2); }
+    .gxi .index-toolbar .view-toggle { display: inline-flex; }
+  }
+
   /* list view — ledger rows: plain sentence-case name, mono meta right ≥768 */
   .gxi-list {
     list-style: none;

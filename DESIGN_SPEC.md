@@ -361,34 +361,18 @@ console stats — one primitive, one voice.
 ## 5. Per-screen specs
 
 ### 5.1 Home `/`
-1. **Featured exhibitions**. Present the whole artwork in a 3:2 plate. At 900px it sits
-   beside the caption. On narrower screens the caption follows the artwork. Show status,
-   artist, italic title, gallery, dates and an exhibition link. Up to six image-backed
-   listings rotate every 5.5 seconds. Keep swipe, direct selection, pause and reduced-motion
-   support. Load the first image immediately and subsequent images on selection.
-   With zero eligible images the text fallback reads “Every exhibition on in Sydney.”
-2. **Time navigation**. Put the four named time windows and their counts in a ruled strip
-   with two columns on phones and four from 768px. The default window links to `/whats-on`.
-3. **"On now"** (white) — section-head + "See all on now →"; 8 cards, 2/3/4-up.
-4. **Band "Closing soon"** — 8 cards sorted by endDate; link → `?when=closing-soon`. Rendered
-   only when non-empty (no hollow bands).
-5. **"Opening this week"** (white) — LEDGER ROWS not cards (openers rarely have images): mono
-   date (fixed 110px col `--ink-500`) | *italic title* 15px + gallery 13px `--ink-700`; 52px
-   rows, hairline dividers. FIX: fallback-to-"Opening soon" links plain `/whats-on`, never the
-   empty `?when=opening-this-week`.
-6. **Band "Galleries"** — 8 gallery cards (current-show-first sort kept), "All galleries →".
-7. Footer (light).
-Mobile: strip 2-col, rails 2-up, artwork above its caption. Degradation: sections with zero items don't render;
-hero degrades to fallback block. Deleted: `.section-head h2` serif leak (home.css:81), dead
-blocks (`.home-intro`, `.home-band`, `.home-precincts`, `.hero__count/__search/__actions`).
+
+The serif masthead carries the publication date in Sydney time. Lead with two linked artworks and their artist, exhibition title, gallery and dates. The opening programme sits alongside the features on wide screens and follows them on phones. Show three openings with date headings and disclose the remaining rows on request. If either column is empty, the other uses the available width.
+
+Four time windows lead into the full listings. Show any remaining features as compact thumbnails. On now, Closing soon and Galleries retain their capped grids and directory links. Omit empty sections. Render the edition on the server and reserve the image dimensions before loading.
 
 ### 5.2 What's On `/whats-on`
-1. h1 "What's On" `--t-page-title` (the single biggest visible shift — utility register).
+1. Place the serif What’s on masthead and View on map above the time navigation. Carry the active time window and precinct into the map.
 2. Window-nav §4.13 with live sup counts.
 3. Precinct row — text tabs §4.12, "All Sydney" first, scrollable; active toggles back to all
    (kept).
 4. Toolbar (sticky `top: var(--header-h)` ≥768; static below): `field--line` search 44px (max
-   320px) · "View on map" text button (carries `when`+`precinct` only — kept) · grid/list icon
+   320px) · grid/list icon
    toggle 44px `aria-pressed`.
 5. Applied row — `--t-mono` count ("{n} {window} in {precinct}", existing wording) + removable
    search token §4.12.
@@ -399,9 +383,8 @@ Mobile: search, map and view switch share one toolbar row. Time and precinct tab
 zero results → empty state only when a filter is non-default (kept).
 
 ### 5.3 Galleries index `/galleries`
-1. h1 "Galleries" `--t-page-title`.
-2. Toolbar: search · "On now" text tab with `<sup>` current-count (was pill) · "Map" text
-   button (carries precinct) · "Filters" text button (opens sheet) · view toggle.
+1. Use a serif Galleries masthead with a View on map link that carries the selected precinct.
+2. Keep search, On now, Filters and the grid/list switch together, including on mobile.
 3. Applied row: count + precinct/search tokens.
 4. Grid — 4-up gallery cards, all 74, no pagination (19 rows at 4-up: a real finite directory).
 5. List view — ledger rows: name 13px 500 PLAIN + `--t-mono` "precinct · suburb · N on now"
@@ -494,23 +477,12 @@ Chromeless (kept). White page, centered column max-width 400px, top padding `--s
 Non-enumerating forgot-password confirmation kept. Reset keeps dual invite/reset behavior.
 
 ### 5.9 Dashboard shell `(dashboard)`
-≥1024: left sidebar `--boh-nav-w`, white, hairline right — brand wordmark Fraunces 15px +
-eyebrow sub; links Overview / Profile / Exhibitions 13px 500, 44px rows, active `--ink-900` +
-2px `--ink-900` left rule; bottom group: Console (super-admin only), View site, Sign out
-(text-links). <1024: top bar, links horizontally scrollable. Content max-width 880px, gutter
-padding. Same tokens as public — no SaaS skin.
+
+The gallery workspace uses a 196px ink sidebar from 1024px. Overview, Exhibitions and Profile have permanent links. Secondary links and Sign out sit at the foot of the rail. On smaller screens the same three destinations sit below the wordmark, with secondary actions behind Menu. The current destination has a visible active state. All navigation targets have at least 44px of height.
 
 ### 5.10 Dashboard home `/dashboard`
-1. Page-head §4.18: kicker precinct → h1 gallery name 20px → state-driven primary CTA right
-   (Complete your profile / Add exhibition — logic kept).
-2. Stat row §4.19: Exhibitions · Published · Profile ("Complete"/"Needs setup" as `--t-eyebrow`
-   word, not a badge).
-3. Setup checklist — ledger rows (existing items: about, cover, coordinates, first exhibition),
-   13px + `›` chevron `--ink-400`, hairline dividers, each row a ≥44px link.
-4. Quick actions — text-links row: Manage exhibitions · Edit profile · View public page.
-Multi-gallery hint kept 13px `--ink-500`. Boxes deleted: dash-cards → stat row; badges → words;
-panels → flat hairline-separated sections. Degradation: no linked gallery → existing empty
-state.
+
+Lead with the gallery name, precinct and Add exhibition. The exhibition programme shows recent listings, their publication state and the link to the full list. A profile column shows the gallery cover when available, outstanding setup tasks, a link to the editor and the public page. On phones the sections stack. Show the existing access message when the account has no linked galleries.
 
 ### 5.11 Dashboard exhibitions `/dashboard/exhibitions`
 Page-head: h1 "Exhibitions" 20px + mono sub "N total · M published" + "Add exhibition" primary.
@@ -519,21 +491,14 @@ Table §4.17: thumb 64px 3:2 (placeholder tile when no image) | *italic title* +
 kept). Empty: existing copy + Add CTA. ≤480 rows re-stack.
 
 ### 5.12 Exhibition form `/dashboard/exhibitions/new`, `/[id]`
-Back-link mono "← Exhibitions". h1 20px. Single column max 560px, §4.11 stack in current field
-order: Title (req) → Artist(s) → Start/End date 2-col → Opening information → Cost/Location
-2-col → Summary textarea → Image upload (3:2 preview on `--placeholder`, hairline border, file
-button styled as outline, "Uploading…" mono hint, "Remove image" danger-text; `/api/uploads`
-flow kept) → Published checkbox. Sticky bottom bar (kept): white, hairline top, Save primary
-("Saving…" pending) + Cancel text-link. Delete (edit only): hairline-divided end block,
-danger-text + `window.confirm` (kept). Errors in live region.
+
+Place the editable title and the return link first. At desktop widths the cover upload sits beside the exhibition details. On mobile the two sections stack. Keep artist, dates, opening information, cost, location, summary and publication controls together with the existing saved values. The sticky save controls show upload and submission states. Editing an existing exhibition exposes its separate delete action.
 
 ### 5.13 Profile editor `/dashboard/profile`
-Sectioned settings form (kept): ≥1024 two-col — 220px head col (h3 `--t-h3` + hint 13px
-`--ink-500`) | fields col; hairlines between sections, no boxes. Sections: Identity / Location
-(lat/lng per §4.11 — text `inputMode="decimal"`) / Contact / Hours & about (line-per-entry
-textarea kept) / Images — **cover (3:2) upload ONLY; the logo upload tile is REMOVED**
-(logoUrl empty across all 74 galleries — dead control, constraint 7). Sticky save bar: Save
-primary + "View public page" text-link; success/error words in live region.
+
+Lead with the gallery identity, its directory photograph and View public page. When a cover is missing use the gallery logo or initials. Five linked rows summarise Gallery details, Address & map, Contact & links, Hours & about and Cover image using the gallery’s actual details. At phone widths the identity uses a compact thumbnail above the settings.
+
+Each row opens one editor in a desktop side panel or mobile bottom sheet. Preserve the section links from the Overview checklist. Use native modal focus containment, Escape, Cancel, Save changes and focus restoration. Keep coordinates behind a disclosure and display save and validation feedback in the editor. A section save updates only submitted editable fields. Cover artwork is subject to the project’s shared media limits.
 
 ### 5.14 Console `/console`, `/console/galleries`, `/console/exhibitions`
 Same shell, brand "SAF Console".

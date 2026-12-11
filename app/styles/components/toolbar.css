@@ -1,5 +1,29 @@
 /* @layer components — index toolbar (§5.2/§5.3): sticky under the header ≥768, static below. */
 @layer components {
+  .index-masthead {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-3);
+    padding: clamp(18px, 3vw, 40px) 0 clamp(10px, 1.7vw, 22px);
+    border-bottom: 2px solid var(--ink-900);
+  }
+  .index-masthead h1 {
+    margin: 0;
+    font: 500 clamp(36px, 5.2vw, 72px) / 1 var(--font-display), Georgia, serif;
+    letter-spacing: -.05em;
+  }
+  .index-masthead__map {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 44px;
+    white-space: nowrap;
+    font: 500 var(--t-ui) / 1.3 var(--font-text), sans-serif;
+  }
+  .index-masthead__map:hover { color: var(--accent); }
+  .index-masthead + .window-nav { border-top: 0; }
+
   .index-toolbar {
     position: sticky;
     top: var(--header-h);
@@ -73,7 +97,7 @@
     }
     .index-toolbar--exhibitions {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto auto;
+      grid-template-columns: minmax(0, 1fr) auto;
       gap: var(--space-2);
       padding-block: var(--space-1);
     }

@@ -62,21 +62,26 @@ export default function ImageUploadField({ name, galleryId, initialUrl = '', lab
       <label className="field-label" htmlFor={inputId}>{label}</label>
       <input type="hidden" name={name} value={url} />
       {preview.src ? <img {...preview} alt="" className="dash-upload__preview" decoding="async" /> : null}
-      <input ref={fileInput} id={inputId} className="dash-upload__file" type="file"
-        accept={ACCEPTED_IMAGE_TYPES.join(',')} aria-describedby={inputId + '-hint'}
-        onChange={handleChange} disabled={busy} />
+      <div className="dash-upload__actions">
+        <label className={`dash-upload__choose${busy ? ' is-disabled' : ''}`}>
+          <input ref={fileInput} id={inputId} className="visually-hidden" type="file"
+            accept={ACCEPTED_IMAGE_TYPES.join(',')} aria-label={label} aria-describedby={inputId + '-hint'}
+            onChange={handleChange} disabled={busy} />
+          <span>{url ? 'Replace image' : 'Choose image'}</span>
+        </label>
+        {url && !busy && (
+          <button type="button" className="btn btn--danger-text" onClick={() => {
+            setUrl('')
+            setError('')
+            fileInput.current?.focus()
+          }}>Remove image</button>
+        )}
+      </div>
       <p className="field-hint" id={inputId + '-hint'}>{hint ? hint + ' ' : ''}Up to 4 MB and 32 megapixels.</p>
       <div role="status" aria-live="polite">
         {busy ? <p className="u-mono">Uploading…</p> : null}
         {error ? <p className="field-error">{error}</p> : null}
       </div>
-      {url && !busy ? (
-        <button type="button" className="btn btn--danger-text" onClick={() => {
-          setUrl('')
-          setError('')
-          fileInput.current?.focus()
-        }}>Remove image</button>
-      ) : null}
     </div>
   )
 }

@@ -44,6 +44,7 @@ export default function SiteNav() {
   const searchButtonRef = useRef(null)
   const searchInputRef = useRef(null)
 
+  const isHome = pathname === '/'
   const isMapRoute = pathname.startsWith('/map')
 
   useEffect(() => setSearchOpen(false), [pathname])
@@ -80,9 +81,10 @@ export default function SiteNav() {
 
   return (
     <>
-      <header className={`site-header${isMapRoute ? ' is-map-route' : ''}`}>
-        <Link className="site-header__brand" href="/">
-          Sydney Art Finder
+      <header className={`site-header${isHome ? ' is-edition' : ''}${isMapRoute ? ' is-map-route' : ''}`}>
+        <Link className="site-header__brand" href="/" aria-label="Sydney Art Finder home">
+          <img src="/saf-sun.svg" width="29" height="29" alt="" />
+          {isHome ? null : <span>Sydney Art Finder</span>}
         </Link>
 
         <nav className="header__nav" aria-label="Primary">

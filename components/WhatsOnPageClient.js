@@ -173,7 +173,12 @@ export default function WhatsOnPageClient({ galleries, exhibitions, initialFilte
 
   return (
     <div className="container">
-      <h1 className="page-title">What&apos;s On</h1>
+      <header className="index-masthead">
+        <h1>What’s on</h1>
+        <Link className="index-masthead__map" href={mapHref}>
+          View on map <span aria-hidden="true">↗</span>
+        </Link>
+      </header>
 
       {/* TIME SPINE — the primary organising control: named, addressable windows */}
       <nav className="window-nav" aria-label="Time window">
@@ -228,9 +233,6 @@ export default function WhatsOnPageClient({ galleries, exhibitions, initialFilte
           onChange={(e) => setSearch(e.target.value)}
           aria-label="Search exhibitions"
         />
-        <Link className="toolbar-control" href={mapHref}>
-          View on map
-        </Link>
         <div className="view-toggle" role="group" aria-label="View">
           <button type="button" aria-pressed={view === 'grid'} aria-label="Grid view" onClick={() => setView('grid')}>
             <IconGrid />

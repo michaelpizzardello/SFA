@@ -20,6 +20,7 @@
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+    gap: 10px;
     font: 500 20px / 1 var(--font-display), serif;
     color: var(--ink-900);
     white-space: nowrap;
@@ -84,5 +85,16 @@
     .header__icon-btn--instagram {
       display: none;
     }
+  }
+
+  .site-header.is-edition {
+    padding-inline: max(var(--gutter), calc((100% - 1280px) / 2 + var(--gutter)));
+  }
+  .site-header.is-edition .site-header__brand { justify-content: center; min-width: 44px; }
+  @media (max-width: 767px) {
+    .site-header.is-edition .header__nav { display: flex; gap: clamp(10px, 3vw, 18px); }
+    .site-header.is-edition .header__nav a { font-size: 13px; }
+    .site-header.is-edition .header__right { gap: 0; }
+    .site-header.is-edition .site-header__brand { min-width: 32px; }
   }
 }

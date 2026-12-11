@@ -60,7 +60,12 @@ export default function GalleriesPageClient({ galleries, initialFilters }) {
 
   return (
     <div className="container gxi">
-      <h1 className="page-title">Galleries</h1>
+      <header className="index-masthead">
+        <h1>Galleries</h1>
+        <Link className="index-masthead__map" href={precinct !== 'all' ? `/map?precinct=${encodeURIComponent(precinct)}` : '/map'}>
+          View on map <span aria-hidden="true">↗</span>
+        </Link>
+      </header>
 
       <div className="index-toolbar">
         <SearchField
@@ -77,9 +82,6 @@ export default function GalleriesPageClient({ galleries, initialFilters }) {
         >
           On now<sup>{onNowCount}</sup>
         </button>
-        <Link className="toolbar-control" href={precinct !== 'all' ? `/map?precinct=${encodeURIComponent(precinct)}` : '/map'}>
-          Map
-        </Link>
         <button type="button" className="toolbar-control" onClick={() => setFiltersOpen(true)}>
           Filters
         </button>
