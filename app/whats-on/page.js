@@ -1,5 +1,4 @@
 import WhatsOnPageClient from '../../components/WhatsOnPageClient'
-import { browseExhibitions, browseGalleries } from '../../lib/data/browse'
 import { loadSiteData } from '../../lib/data/loadData'
 import { normalizeQueryString } from '../../lib/utils/map'
 import { normalizeWindow } from '../../lib/utils/windows'
@@ -17,6 +16,6 @@ export default async function WhatsOnPage({ searchParams }) {
   }
 
   return (
-    <WhatsOnPageClient galleries={browseGalleries(data.galleries)} exhibitions={browseExhibitions(data.exhibitions)} initialFilters={initialFilters} />
+    <WhatsOnPageClient galleries={data.galleries} exhibitions={data.exhibitions} initialFilters={initialFilters} />
   )
 }

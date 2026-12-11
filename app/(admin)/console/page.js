@@ -1,21 +1,39 @@
 import InviteGalleryForm from '@/components/admin/InviteGalleryForm'
-import { getConsoleStats, getGalleryChoices } from '@/lib/data/adminConsole'
+import { getAllGalleries, getAllExhibitions } from '@/lib/data/adminConsole'
 
-const labels = ['Galleries', 'Claimed galleries', 'Live exhibitions', 'Hidden galleries']
+export const dynamic = 'force-dynamic'
 
 export default async function ConsoleOverview() {
-  const [counts, galleries] = await Promise.all([getConsoleStats(), getGalleryChoices()])
+  const [galleries, exhibitions] = await Promise.all([getAllGalleries(), getAllExhibitions()])
+  const claimed = galleries.filter((g) => g.is_claimed).length
+  const hiddenGalleries = galleries.filter((g) => g.hidden_by_admin).length
+  const publishedEx = exhibitions.filter((e) => e.published && !e.hidden_by_admin).length
+
   return (
-    <section className="con-panel">
-      <h1 className="page-head__title">Overview</h1>
-      <dl className="stat-row con-stats">
-        {labels.map((label, index) => (
-          <div className="stat-cell" key={label}>
-            <dt className="stat-cell__label">{label}</dt>
-            <dd className="stat-cell__count">{counts[index]}</dd>
-          </div>
-        ))}
-      </dl>
+    <section className="dashboard-panel">
+      <div className="section-head">
+        <h1>Overview</h1>
+      </div>
+
+      <div className="dashboard-stats">
+        <div className="dashboard-stat">
+          <span className="dashboard-stat-num">{galleries.length}</span>
+          <span className="dashboard-stat-label">Galleries</span>
+        </div>
+        <div className="dashboard-stat">
+          <span className="dashboard-stat-num">{claimed}</span>
+          <span className="dashboard-stat-label">Claimed</span>
+        </div>
+        <div className="dashboard-stat">
+          <span className="dashboard-stat-num">{publishedEx}</span>
+          <span className="dashboard-stat-label">Live exhibitions</span>
+        </div>
+        <div className="dashboard-stat">
+          <span className="dashboard-stat-num">{hiddenGalleries}</span>
+          <span className="dashboard-stat-label">Hidden</span>
+        </div>
+      </div>
+
       <InviteGalleryForm galleries={galleries} />
     </section>
   )

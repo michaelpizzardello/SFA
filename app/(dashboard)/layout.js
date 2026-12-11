@@ -1,4 +1,3 @@
-import '../styles/pages/dashboard.css'
 import DashboardNav from '@/components/dashboard/DashboardNav'
 import { getAuthContext } from '@/lib/auth/roles'
 
@@ -11,9 +10,9 @@ export const metadata = {
 export default async function DashboardLayout({ children }) {
   const { isSuperAdmin } = await getAuthContext()
   return (
-    <div className="dash-shell">
+    <div className="dashboard-shell">
       <DashboardNav isSuperAdmin={isSuperAdmin} />
-      <div className="dash-main">{children}</div>
+      <div className="dashboard-main">{children}</div>
     </div>
   )
 }

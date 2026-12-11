@@ -2,14 +2,14 @@
 
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { usePathname, useSearchParams } from 'next/navigation'
-import { filterGalleries, getPrecinctOptions } from '../lib/utils/filters'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
+import { filterGalleries, getGalleryDirectoryData, getPrecinctOptions } from '../lib/utils/filters'
 import GalleryCard from './GalleryCard'
 import SearchField from './SearchField'
 import { useDialog } from './useDialog'
 import { IconList, IconGrid } from './icons/ViewIcons'
 
-export default function GalleriesPageClient({ galleries, initialFilters }) {
+export default function GalleriesPageClient({ galleries, exhibitions, initialFilters }) {
   const [search, setSearch] = useState(initialFilters.search)
   const [precinct, setPrecinct] = useState(initialFilters.precinct)
   const [sort, setSort] = useState(initialFilters.sort)
@@ -22,6 +22,7 @@ export default function GalleriesPageClient({ galleries, initialFilters }) {
   const sheetRef = useDialog(filtersOpen, closeFilters)
 
   const pathname = usePathname()
+  const router = useRouter()
   const searchParams = useSearchParams()
 
   const precinctOptions = useMemo(() => getPrecinctOptions(galleries), [galleries])
@@ -29,16 +30,15 @@ export default function GalleriesPageClient({ galleries, initialFilters }) {
     () => filterGalleries(galleries, { search, precinct, sort }),
     [galleries, precinct, search, sort]
   )
-  const { rows, onNowCount } = useMemo(() => {
-    const withCurrent = filteredGalleries.filter((gallery) => gallery.summary.current > 0)
-    const scoped = onlyOnNow ? withCurrent : filteredGalleries
+  const rows = useMemo(() => {
+    const base = getGalleryDirectoryData(filteredGalleries, exhibitions)
+    const scoped = onlyOnNow ? base.filter((row) => (row.summary?.current || 0) > 0) : base
     // lean the index toward "what can I see now": galleries with a current show float up (stable, so
     // the chosen A–Z / precinct order is preserved within each group)
-    const sorted = [...scoped].sort(
+    return [...scoped].sort(
       (a, b) => Number((b.summary?.current || 0) > 0) - Number((a.summary?.current || 0) > 0)
     )
-    return { rows: sorted, onNowCount: withCurrent.length }
-  }, [filteredGalleries, onlyOnNow])
+  }, [exhibitions, filteredGalleries, onlyOnNow])
 
   useEffect(() => {
     const params = new URLSearchParams(searchParams.toString())
@@ -50,21 +50,18 @@ export default function GalleriesPageClient({ galleries, initialFilters }) {
     else params.delete('sort')
     const next = params.toString()
     if (next !== searchParams.toString()) {
-      window.history.replaceState(null, '', (next ? `${pathname}?${next}` : pathname) + window.location.hash)
+      router.replace(next ? `${pathname}?${next}` : pathname, { scroll: false })
     }
-  }, [pathname, precinct, search, searchParams, sort])
+  }, [pathname, precinct, router, search, searchParams, sort])
 
   const applied = []
   if (precinct !== 'all') applied.push({ key: 'precinct', label: precinct })
   if (search.trim()) applied.push({ key: 'search', label: `“${search.trim()}”` })
 
   return (
-    <div className="container gxi">
-      <header className="index-masthead">
+    <div className="container">
+      <header className="galleries-head">
         <h1>Galleries</h1>
-        <Link className="index-masthead__map" href={precinct !== 'all' ? `/map?precinct=${encodeURIComponent(precinct)}` : '/map'}>
-          View on map <span aria-hidden="true">↗</span>
-        </Link>
       </header>
 
       <div className="index-toolbar">
@@ -76,12 +73,15 @@ export default function GalleriesPageClient({ galleries, initialFilters }) {
         />
         <button
           type="button"
-          className="text-tab"
+          className={`chip${onlyOnNow ? ' chip--active' : ''}`}
           aria-pressed={onlyOnNow}
           onClick={() => setOnlyOnNow((v) => !v)}
         >
-          On now<sup>{onNowCount}</sup>
+          On now
         </button>
+        <Link className="toolbar-control" href={precinct !== 'all' ? `/map?precinct=${encodeURIComponent(precinct)}` : '/map'}>
+          Map
+        </Link>
         <button type="button" className="toolbar-control" onClick={() => setFiltersOpen(true)}>
           Filters
         </button>
@@ -95,43 +95,38 @@ export default function GalleriesPageClient({ galleries, initialFilters }) {
         </div>
       </div>
 
-      <div className="gxi-applied">
+      <div className="applied-row">
         <span className="results-meta">{rows.length} galleries</span>
         {applied.map((f) => (
-          <button
-            key={f.key}
-            type="button"
-            className="applied-token"
-            aria-label={`Remove ${f.label}`}
-            onClick={() => (f.key === 'precinct' ? setPrecinct('all') : setSearch(''))}
-          >
-            <span className="applied-token__label">{f.label}</span>
-            <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" aria-hidden="true">
-              <path d="M4 4l8 8M12 4L4 12" />
-            </svg>
-          </button>
+          <span key={f.key} className="chip chip--applied">
+            <span className="chip__label">{f.label}</span>
+            <button
+              type="button"
+              aria-label={`Remove ${f.label}`}
+              onClick={() => (f.key === 'precinct' ? setPrecinct('all') : setSearch(''))}
+            >
+              ×
+            </button>
+          </span>
         ))}
       </div>
 
       {rows.length ? (
         view === 'grid' ? (
           <div className="card-grid">
-            {rows.map((gallery) => (
-              <GalleryCard key={gallery.id} gallery={gallery} summary={gallery.summary} />
+            {rows.map(({ gallery, summary }) => (
+              <GalleryCard key={gallery.id} gallery={gallery} summary={summary} />
             ))}
           </div>
         ) : (
-          <ul className="gxi-list">
-            {rows.map((gallery) => (
+          <ul className="gal-list">
+            {rows.map(({ gallery, summary }) => (
               <li key={gallery.id}>
-                <Link className="gxi-row" href={`/gallery/${encodeURIComponent(gallery.slug)}`}>
-                  <span className="gxi-row__name">{gallery.name}</span>
-                  <span className="gxi-row__meta">
-                    {[gallery.precinct, gallery.suburb]
-                      .filter(Boolean)
-                      .filter((v, i, a) => a.indexOf(v) === i)
-                      .join(' · ')}
-                    {gallery.summary.current ? ` · ${gallery.summary.current} on now` : ''}
+                <Link className="gal-row" href={`/gallery/${encodeURIComponent(gallery.slug)}`}>
+                  <span className="gal-row__name">{gallery.name}</span>
+                  <span className="gal-row__meta">
+                    {[gallery.precinct, gallery.suburb].filter(Boolean).join(' · ')}
+                    {summary?.current ? ` · ${summary.current} on now` : ''}
                   </span>
                 </Link>
               </li>
@@ -149,14 +144,14 @@ export default function GalleriesPageClient({ galleries, initialFilters }) {
             <div className="sheet__handle" />
             <div className="sheet__head">
               <h2>Filters</h2>
-              <button type="button" className="btn btn--text" onClick={() => setFiltersOpen(false)}>
+              <button type="button" className="btn--text" onClick={() => setFiltersOpen(false)}>
                 Close
               </button>
             </div>
             <div className="sheet__body">
-              <label className="field">
-                <span>Precinct</span>
-                <select value={precinct} onChange={(e) => setPrecinct(e.target.value)}>
+              <div className="field-group">
+                <span className="field-label">Precinct</span>
+                <select className="field" value={precinct} onChange={(e) => setPrecinct(e.target.value)}>
                   <option value="all">All precincts</option>
                   {precinctOptions.map((p) => (
                     <option key={p} value={p}>
@@ -164,14 +159,14 @@ export default function GalleriesPageClient({ galleries, initialFilters }) {
                     </option>
                   ))}
                 </select>
-              </label>
-              <label className="field">
-                <span>Sort</span>
-                <select value={sort} onChange={(e) => setSort(e.target.value)}>
+              </div>
+              <div className="field-group">
+                <span className="field-label">Sort</span>
+                <select className="field" value={sort} onChange={(e) => setSort(e.target.value)}>
                   <option value="alphabetical">A–Z</option>
                   <option value="precinct">By precinct</option>
                 </select>
-              </label>
+              </div>
             </div>
             <div className="sheet__foot">
               <button type="button" className="btn btn--primary btn--block" onClick={() => setFiltersOpen(false)}>

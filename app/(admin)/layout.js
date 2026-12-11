@@ -1,5 +1,3 @@
-import '../styles/pages/dashboard.css'
-import '../styles/pages/console.css'
 import ConsoleNav from '@/components/admin/ConsoleNav'
 
 export const dynamic = 'force-dynamic'
@@ -10,9 +8,9 @@ export const metadata = {
 
 export default function ConsoleLayout({ children }) {
   return (
-    <div className="dash-shell">
+    <div className="dashboard-shell">
       <ConsoleNav />
-      <div className="dash-main">{children}</div>
+      <div className="dashboard-main">{children}</div>
     </div>
   )
 }

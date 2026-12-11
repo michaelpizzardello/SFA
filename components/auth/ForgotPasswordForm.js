@@ -8,25 +8,23 @@ export default function ForgotPasswordForm() {
 
   if (state?.ok) {
     return (
-      <p className="auth-copy">
+      <p className="section-copy">
         If an account exists for that email, we&apos;ve sent a link to reset your password.
       </p>
     )
   }
 
   return (
-    <form action={formAction} className="form-stack">
+    <form action={formAction} className="admin-form-stack">
       <label className="field">
         <span>Email</span>
         <input name="email" type="email" required autoComplete="email" />
       </label>
-      <div role="status" aria-live="polite">
-        {state?.error ? <p className="field-error">{state.error}</p> : null}
-      </div>
-      <button className="btn btn--primary btn--block" type="submit" disabled={pending}>
+      {state?.error ? <p className="admin-error">{state.error}</p> : null}
+      <button className="button button-primary" type="submit" disabled={pending}>
         {pending ? 'Sending…' : 'Send reset link'}
       </button>
-      <a className="action-link" href="/login">
+      <a className="text-link" href="/login">
         Back to sign in
       </a>
     </form>

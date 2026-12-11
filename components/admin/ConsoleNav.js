@@ -1,4 +1,8 @@
-import WorkspaceNav from '@/components/dashboard/WorkspaceNav'
+'use client'
+
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import { signOutAction } from '@/lib/actions/auth'
 
 const LINKS = [
   ['/console', 'Overview'],
@@ -6,13 +10,36 @@ const LINKS = [
   ['/console/exhibitions', 'Exhibitions']
 ]
 
-const UTILITIES = [
-  ['/dashboard', 'My gallery'],
-  ['/', 'View site']
-]
-
 export default function ConsoleNav() {
+  const pathname = usePathname()
   return (
-    <WorkspaceNav home="/console" brand="SAF Console" label="Console" links={LINKS} utilityLinks={UTILITIES} />
+    <header className="dashboard-nav">
+      <Link href="/console" className="dashboard-brand">
+        SAF Console
+      </Link>
+      <nav className="dashboard-links">
+        {LINKS.map(([href, label]) => {
+          const active = href === '/console' ? pathname === href : pathname.startsWith(href)
+          return (
+            <Link key={href} href={href} className={`dashboard-link${active ? ' is-active' : ''}`}>
+              {label}
+            </Link>
+          )
+        })}
+      </nav>
+      <div className="dashboard-nav-actions">
+        <Link href="/dashboard" className="text-link">
+          My gallery
+        </Link>
+        <Link href="/" className="text-link">
+          View site
+        </Link>
+        <form action={signOutAction}>
+          <button className="button button-secondary button-utility" type="submit">
+            Sign out
+          </button>
+        </form>
+      </div>
+    </header>
   )
 }

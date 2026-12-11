@@ -1,8 +1,8 @@
 'use client'
 
 import Link from 'next/link'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { usePathname, useSearchParams } from 'next/navigation'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import BackLinkButton from './BackLinkButton'
 import FilterSlidersIcon from './icons/FilterSlidersIcon'
 import SearchField from './SearchField'
@@ -10,9 +10,7 @@ import { formatDateRange, todayISOInSydney } from '../lib/utils/date'
 import { filterExhibitions, filterMapGalleries, getPrecinctOptions } from '../lib/utils/filters'
 import { getExhibitionSlug, getExhibitionStatus, getGalleryBySlug } from '../lib/utils/exhibitions'
 import { serializeBounds, SYDNEY_CENTER, SYDNEY_DEFAULT_ZOOM } from '../lib/utils/map'
-import { addReturnContext } from '../lib/utils/navigation'
 import { TIME_WINDOWS, getWindowLabel, isTimeWindow } from '../lib/utils/windows'
-import { useDialog } from './useDialog'
 
 const LIST_SCROLL_STORAGE_KEY = 'saf_map_list_scroll'
 const DETENT_ORDER = ['collapsed', 'half', 'full']
@@ -94,50 +92,6 @@ function createMarkerIcon(L, galleryName = '', selected = false) {
   })
 }
 
-// Keep gallery names inside the map and clear of nearby names and dots.
-function placeGalleryLabels(container) {
-  const bounds = container.getBoundingClientRect()
-  const labels = Array.from(container.querySelectorAll('.map-dot-label'))
-  labels.forEach(label => { label.style.transform = '' })
-  const markers = labels.map(label => ({
-    label, box: label.getBoundingClientRect(), dot: label.nextElementSibling.getBoundingClientRect()
-  })).filter(({ dot }) => dot.right >= bounds.left && dot.left <= bounds.right &&
-    dot.bottom >= bounds.top && dot.top <= bounds.bottom)
-  const occupied = markers.map(({ dot }) => dot)
-  const overlap = (a, b) => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) *
-    Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top))
-
-  for (const { label, box, dot } of markers) {
-    const candidates = [
-      [box.left, box.top], [box.left, dot.bottom + 4],
-      [dot.right + 5, dot.top - box.height / 2], [dot.left - 5 - box.width, dot.top - box.height / 2]
-    ]
-    let best, bestScore = Infinity
-    for (const [x, y] of candidates) {
-      const left = clamp(x, bounds.left + 2, bounds.right - box.width - 2)
-      const top = clamp(y, bounds.top + 2, bounds.bottom - box.height - 2)
-      const rect = { left, top, right: left + box.width, bottom: top + box.height }
-      const score = occupied.reduce((sum, other) => sum + overlap(rect, other), 0)
-      if (score < bestScore) { best = rect; bestScore = score }
-      if (score === 0) break
-    }
-    label.style.transform = `translate(${best.left - box.left}px, ${best.top - box.top}px)`
-    occupied.push(best)
-  }
-}
-
-function createClusterIcon(L, cluster) {
-  const count = cluster.getChildCount()
-  const sizeClass = count < 10 ? 'small' : count < 100 ? 'medium' : 'large'
-  const noun = count === 1 ? 'gallery' : 'galleries'
-
-  return L.divIcon({
-    className: `marker-cluster marker-cluster-${sizeClass}`,
-    html: `<div><span aria-hidden="true">${count}</span><span class="visually-hidden">${count} ${noun} — zoom in</span></div>`,
-    iconSize: L.point(48, 48)
-  })
-}
-
 function createUserLocationIcon(L) {
   return L.divIcon({
     className: 'user-location-marker',
@@ -166,15 +120,7 @@ function getViewportHeight() {
     return 844
   }
 
-  const raw = window.visualViewport?.height || window.innerHeight || 844
-  if (window.matchMedia('(min-width: 768px)').matches) {
-    return raw
-  }
-
-  // Account for any visible bottom navigation; the full-screen map hides it, so this is
-  // normally zero but keeps detent sizing safe if the shared shell changes.
-  const tabbar = document.querySelector('.tabbar')
-  return raw - (tabbar?.offsetHeight ?? 0)
+  return window.visualViewport?.height || window.innerHeight || 844
 }
 
 function createDetentHeights(viewportHeight, topOverlayBottom = TOP_OVERLAY_FALLBACK_BOTTOM) {
@@ -212,7 +158,6 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
   const [mapView, setMapView] = useState(initialFilters.mapView)
   const [mapMoved, setMapMoved] = useState(false)
   const [selectedSlug, setSelectedSlug] = useState(initialFilters.selectedSlug || null)
-  const [mapReady, setMapReady] = useState(false)
   const [mapError, setMapError] = useState(false)
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [sheetDetent, setSheetDetent] = useState(normalizeDetent(initialFilters.sheetDetent))
@@ -226,10 +171,8 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
   const [selectionIsDragging, setSelectionIsDragging] = useState(false)
 
   const pathname = usePathname()
+  const router = useRouter()
   const searchParams = useSearchParams()
-  const mapReturnHref = `${pathname}${searchParams.toString() ? `?${searchParams.toString()}` : ''}`
-  const closeFilters = useCallback(() => setFiltersOpen(false), [])
-  const filterSheetRef = useDialog(filtersOpen, closeFilters)
 
   const mapContainerRef = useRef(null)
   const mapRef = useRef(null)
@@ -239,18 +182,11 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
   const leafletRef = useRef(null)
   const topOverlayRef = useRef(null)
   const resultsScrollRef = useRef(null)
-  const sheetHandleRef = useRef(null)
-  const selectionCardRef = useRef(null)
-  const focusSelectionOnOpenRef = useRef(false)
   const moveDebounceRef = useRef(null)
   const suppressNextMoveendRef = useRef(false)
-  const userMovedMapRef = useRef(false)
-  const mapInteractionCleanupRef = useRef(null)
+  const initialMoveHandledRef = useRef(false)
   const sheetDragStateRef = useRef(null)
   const sheetDragMovedRef = useRef(false)
-  const lastOpenDetentRef = useRef(
-    initialFilters.sheetDetent === 'full' ? 'full' : 'half'
-  )
   const listTouchStateRef = useRef(null)
   const handleTouchDragActiveRef = useRef(false)
   const selectionDragStateRef = useRef(null)
@@ -369,19 +305,7 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
     return filters
   }, [areaEnabled, exhibitionMode, precinct, search, when])
 
-  const resultCount = exhibitionMode ? resultExhibitions.length : resultGalleries.length
-  const resultNoun = exhibitionMode
-    ? resultCount === 1
-      ? 'exhibition'
-      : 'exhibitions'
-    : resultCount === 1
-      ? 'gallery'
-      : 'galleries'
-  const resultsLabel = `${resultCount} ${resultNoun} in this area`
-  const sheetToggleLabel =
-    sheetDetent === 'collapsed'
-      ? `Open map results: ${resultsLabel}`
-      : `Collapse map results: ${resultsLabel}`
+  const resultsLabel = exhibitionMode ? 'Exhibitions' : 'Galleries'
   const activeSheetHeight = Math.round(sheetDragHeight ?? detentHeights[sheetDetent] ?? detentHeights.collapsed)
   const sheetIsPeeking = sheetDetent === 'collapsed' && activeSheetHeight > detentHeights.collapsed + 14
   const sheetInlineStyle = useMemo(
@@ -396,12 +320,6 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
     }),
     [selectionDragOffset]
   )
-
-  useEffect(() => {
-    if (sheetDetent !== 'collapsed') {
-      lastOpenDetentRef.current = sheetDetent
-    }
-  }, [sheetDetent])
 
   useEffect(() => {
     const params = new URLSearchParams(searchParams.toString())
@@ -455,7 +373,7 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
     const currentQuery = searchParams.toString()
 
     if (nextQuery !== currentQuery) {
-      window.history.replaceState(null, '', `${pathname}?${nextQuery}${window.location.hash}`)
+      router.replace(`${pathname}?${nextQuery}`, { scroll: false })
     }
   }, [
     areaEnabled,
@@ -463,6 +381,7 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
     mapView,
     pathname,
     precinct,
+    router,
     search,
     searchParams,
     selectedSlug,
@@ -516,7 +435,6 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
       try {
         const leafletModule = await import('leaflet')
         await import('leaflet.markercluster')
-        const { createGalleryBasemap } = await import('../lib/map/galleryBasemap')
 
         if (!mapContainerRef.current || canceled || mapRef.current) {
           return
@@ -537,85 +455,23 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
           userLocationPane.style.zIndex = '900'
         }
 
-        createGalleryBasemap().addTo(map)
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}{r}.png', {
+          maxZoom: 19,
+          attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+        }).addTo(map)
+
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png', {
+          maxZoom: 19,
+          pane: 'overlayPane'
+        }).addTo(map)
 
         const clusterLayer = L.markerClusterGroup({
           showCoverageOnHover: false,
           removeOutsideVisibleBounds: true,
-          maxClusterRadius: 40,
-          iconCreateFunction: (cluster) => createClusterIcon(L, cluster)
+          maxClusterRadius: 40
         })
 
         map.addLayer(clusterLayer)
-
-        const mapContainer = map.getContainer()
-        let labelFrame
-        const layoutLabels = () => {
-          cancelAnimationFrame(labelFrame)
-          labelFrame = requestAnimationFrame(() => placeGalleryLabels(mapContainer))
-        }
-        map.on('layeradd layerremove zoomend moveend', layoutLabels)
-        clusterLayer.on('animationend spiderfied unspiderfied', layoutLabels)
-        const markUserMovement = () => {
-          userMovedMapRef.current = true
-        }
-        const markZoomControlMovement = (event) => {
-          if (event.target instanceof Element && event.target.closest('.leaflet-control-zoom')) {
-            markUserMovement()
-          }
-        }
-        const markKeyboardMovement = (event) => {
-          if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', '+', '-', '='].includes(event.key)) {
-            markUserMovement()
-          }
-          if (
-            ['Enter', ' '].includes(event.key) &&
-            event.target instanceof Element &&
-            event.target.closest('.marker-cluster')
-          ) {
-            markUserMovement()
-          }
-        }
-        const activateClusterWithSpace = (event) => {
-          if (
-            event.key === ' ' &&
-            event.target instanceof Element &&
-            event.target.closest('.marker-cluster')
-          ) {
-            event.preventDefault()
-            event.target.closest('.marker-cluster').click()
-            requestAnimationFrame(() => {
-              mapContainer.focus({ preventScroll: true })
-            })
-          }
-        }
-        const markTouchZoom = (event) => {
-          if (event.touches.length > 1) {
-            markUserMovement()
-          }
-        }
-
-        map.on('dragstart', markUserMovement)
-        clusterLayer.on('clusterclick', markUserMovement)
-        mapContainer.addEventListener('wheel', markUserMovement, { passive: true })
-        mapContainer.addEventListener('dblclick', markUserMovement)
-        mapContainer.addEventListener('keydown', markKeyboardMovement)
-        mapContainer.addEventListener('keydown', activateClusterWithSpace)
-        mapContainer.addEventListener('click', markZoomControlMovement, true)
-        mapContainer.addEventListener('touchstart', markTouchZoom, { passive: true })
-        mapInteractionCleanupRef.current = () => {
-          map.off('dragstart', markUserMovement)
-          clusterLayer.off('clusterclick', markUserMovement)
-          map.off('layeradd layerremove zoomend moveend', layoutLabels)
-          clusterLayer.off('animationend spiderfied unspiderfied', layoutLabels)
-          cancelAnimationFrame(labelFrame)
-          mapContainer.removeEventListener('wheel', markUserMovement)
-          mapContainer.removeEventListener('dblclick', markUserMovement)
-          mapContainer.removeEventListener('keydown', markKeyboardMovement)
-          mapContainer.removeEventListener('keydown', activateClusterWithSpace)
-          mapContainer.removeEventListener('click', markZoomControlMovement, true)
-          mapContainer.removeEventListener('touchstart', markTouchZoom)
-        }
 
         map.on('moveend', () => {
           if (moveDebounceRef.current) {
@@ -629,24 +485,22 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
             setMapView({ lat: center.lat, lng: center.lng, zoom })
             setViewportBounds(toBoundsObject(map.getBounds()))
 
+            if (!initialMoveHandledRef.current) {
+              initialMoveHandledRef.current = true
+              return
+            }
+
             if (suppressNextMoveendRef.current) {
               suppressNextMoveendRef.current = false
-              userMovedMapRef.current = false
               return
             }
 
-            if (!userMovedMapRef.current) {
-              return
-            }
-
-            userMovedMapRef.current = false
             setMapMoved(true)
           }, 300)
         })
 
         mapRef.current = map
         clusterRef.current = clusterLayer
-        setMapReady(true)
         setMapError(false)
 
         requestAnimationFrame(() => {
@@ -667,7 +521,7 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
 
   useEffect(() => {
     const L = leafletRef.current
-    if (!mapReady || !L || !clusterRef.current) {
+    if (!L || !clusterRef.current) {
       return
     }
 
@@ -692,7 +546,7 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
     if (selectedSlug && !markerBySlugRef.current.has(selectedSlug)) {
       setSelectedSlug(null)
     }
-  }, [mapReady, resultGalleries])
+  }, [resultGalleries, selectedSlug])
 
   useEffect(() => {
     const L = leafletRef.current
@@ -704,16 +558,11 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
       marker.setIcon(createMarkerIcon(L, marker.options.galleryName, slug === selectedSlug))
     })
 
-    if (mapContainerRef.current) placeGalleryLabels(mapContainerRef.current)
     bringLayerToFront(userLocationMarkerRef.current)
   }, [selectedSlug])
 
   useEffect(() => {
     if (selectedGallery) {
-      if (focusSelectionOnOpenRef.current) {
-        focusSelectionOnOpenRef.current = false
-        requestAnimationFrame(() => selectionCardRef.current?.focus())
-      }
       return
     }
 
@@ -733,8 +582,6 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
         mapRef.current.removeLayer(userLocationMarkerRef.current)
       }
 
-      mapInteractionCleanupRef.current?.()
-
       if (mapRef.current) {
         mapRef.current.remove()
       }
@@ -749,8 +596,7 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
       markerBySlugRef.current.clear()
       userLocationMarkerRef.current = null
       leafletRef.current = null
-      userMovedMapRef.current = false
-      mapInteractionCleanupRef.current = null
+      initialMoveHandledRef.current = false
       setHasUserLocation(false)
     }
   }, [])
@@ -819,7 +665,6 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
   }
 
   function clearSelectedGallery() {
-    const shouldRestoreSheetFocus = !isDesktopMapLayout()
     setSelectedSlug(null)
     setSelectionDragOffset(0)
     setSelectionIsDragging(false)
@@ -828,41 +673,6 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
 
     if (mapRef.current) {
       mapRef.current.closePopup()
-    }
-
-    if (shouldRestoreSheetFocus) {
-      requestAnimationFrame(() => sheetHandleRef.current?.focus())
-    }
-  }
-
-  function selectGalleryOnMap(gallery) {
-    const isDesktop = isDesktopMapLayout()
-    focusSelectionOnOpenRef.current = !isDesktop
-    setSelectedSlug(gallery.slug)
-    setSelectionDragOffset(0)
-    setSelectionIsDragging(false)
-
-    if (!isDesktop) {
-      setSheetDetent('collapsed')
-    }
-
-    const map = mapRef.current
-    const marker = markerBySlugRef.current.get(gallery.slug)
-    const cluster = clusterRef.current
-    if (!map || !marker) {
-      return
-    }
-
-    const centerMarker = () => {
-      suppressNextMoveendRef.current = true
-      map.panTo(marker.getLatLng(), { animate: true })
-    }
-
-    suppressNextMoveendRef.current = true
-    if (typeof cluster?.zoomToShowLayer === 'function') {
-      cluster.zoomToShowLayer(marker, centerMarker)
-    } else {
-      centerMarker()
     }
   }
 
@@ -1412,14 +1222,12 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
 
   if (mapError) {
     return (
-      <section className="container section">
-        <h1 className="u-page-title">Map unavailable</h1>
-        <div className="empty-state">
-          <p>The map failed to load right now.</p>
-          <Link className="action-link" href="/galleries">
-            Open gallery list view
-          </Link>
-        </div>
+      <section className="page-block">
+        <h1>Map unavailable</h1>
+        <p className="section-copy">The map failed to load right now.</p>
+        <Link className="text-link" href="/galleries">
+          Open gallery list view
+        </Link>
       </section>
     )
   }
@@ -1428,9 +1236,7 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
     <section className="map-page map-fullscreen" aria-label="Sydney gallery map">
       <div className="map-top-overlay" ref={topOverlayRef}>
         <div className="map-top-overlay__row">
-          <span className="map-back">
-            <BackLinkButton fallbackHref="/galleries" label="Back" />
-          </span>
+          <BackLinkButton fallbackHref="/galleries" label="Back" />
           <SearchField
             className="map-search-field"
             placeholder={exhibitionMode ? 'Search exhibitions' : 'Search galleries'}
@@ -1440,7 +1246,7 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
           />
           <button
             type="button"
-            className="btn btn--icon map-filter-trigger"
+            className="button button-secondary icon-button filter-icon-button map-filter-trigger"
             aria-label="Open filters"
             onClick={() => setFiltersOpen(true)}
           >
@@ -1454,7 +1260,7 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
             <button
               key={option.slug}
               type="button"
-              className={`text-tab${when === option.slug ? ' is-active' : ''}`}
+              className={`map-window-bar__item${when === option.slug ? ' is-active' : ''}`}
               aria-pressed={when === option.slug}
               onClick={() => selectWindow(option.slug)}
             >
@@ -1465,22 +1271,21 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
       </div>
 
       {filtersOpen ? (
-        <div className="scrim map-filter-scrim" role="presentation" onClick={closeFilters}>
+        <div className="filter-sheet-overlay" role="presentation" onClick={() => setFiltersOpen(false)}>
           <section
-            ref={filterSheetRef}
-            className="sheet"
+            className="filter-sheet"
             role="dialog"
             aria-modal="true"
             aria-label="Map filters"
             onClick={(event) => event.stopPropagation()}
           >
-            <div className="sheet__head">
+            <div className="filter-sheet-head">
               <h2>Map filters</h2>
-              <button type="button" className="btn btn--text" onClick={closeFilters}>
+              <button type="button" className="text-link text-link-button" onClick={() => setFiltersOpen(false)}>
                 Close
               </button>
             </div>
-            <div className="sheet__body">
+            <div className="filter-sheet-body">
               <label className="field">
                 <span>Precinct</span>
                 <select value={precinct} onChange={(event) => setPrecinct(event.target.value)}>
@@ -1496,28 +1301,28 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
               <div className="map-secondary-actions">
                 <button
                   type="button"
-                  className="btn btn--text"
+                  className="text-link text-link-button"
                   onClick={centerOnUserLocation}
                   disabled={isLocatingUser}
                 >
                   {isLocatingUser ? 'Locating…' : 'Use current location'}
                 </button>
                 {areaEnabled ? (
-                  <button type="button" className="btn btn--text" onClick={clearAreaFilter}>
+                  <button type="button" className="text-link text-link-button" onClick={clearAreaFilter}>
                     Clear area filter
                   </button>
                 ) : null}
-                <button type="button" className="btn btn--text" onClick={resetView}>
+                <button type="button" className="text-link text-link-button" onClick={resetView}>
                   Reset map view
                 </button>
               </div>
-              {locationError ? <p className="field-error">{locationError}</p> : null}
+              {locationError ? <p className="results-meta">{locationError}</p> : null}
             </div>
           </section>
         </div>
       ) : null}
 
-      <div className="map-canvas-full" style={{ '--results-height': `${activeSheetHeight}px` }} ref={mapContainerRef} role="region" aria-label="Sydney gallery map" />
+      <div className="map-canvas map-canvas-full" ref={mapContainerRef} role="region" aria-label="Sydney gallery map" />
 
       <div className="map-locate-control">
         <button
@@ -1537,7 +1342,7 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
       {mapMoved ? (
         <button
           type="button"
-          className="map-search-area-button map-search-area-cta"
+          className="button button-secondary map-search-area-button map-search-area-cta"
           onClick={applyCurrentViewport}
         >
           Search this area
@@ -1546,12 +1351,9 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
 
       {selectedGallery ? (
         <article
-          ref={selectionCardRef}
           className={`map-selection-card map-selection-floating${selectionIsDragging ? ' is-dragging' : ''}`}
           style={selectionInlineStyle}
-          aria-labelledby="map-selection-title"
           aria-live="polite"
-          tabIndex={-1}
           onPointerDown={handleSelectionPointerDown}
           onPointerMove={handleSelectionPointerMove}
           onPointerUp={handleSelectionPointerUp}
@@ -1572,14 +1374,12 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
               ×
             </button>
           </div>
-          <h2 id="map-selection-title" className="map-selection-name">{selectedGallery.name}</h2>
-          <p className="map-selection-meta">
-            {[selectedGallery.precinct, selectedGallery.suburb]
-              .filter(Boolean)
-              .filter((v, i, a) => a.indexOf(v) === i)
-              .join(' · ')}
+          <h2 className="item-title">{selectedGallery.name}</h2>
+          <p className="item-meta">
+            {selectedGallery.precinct}
+            {selectedGallery.suburb ? ` | ${selectedGallery.suburb}` : ''}
           </p>
-          <p className="map-selection-meta">{selectedGallery.address}</p>
+          <p className="item-meta">{selectedGallery.address}</p>
 
           {selectedGalleryExhibitions.length ? (
             <ul className="map-selection-shows">
@@ -1587,13 +1387,9 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
                 <li key={exhibition.id}>
                   <Link
                     className="map-selection-show"
-                    href={addReturnContext(
-                      `/exhibition/${encodeURIComponent(getExhibitionSlug(exhibition))}`,
-                      mapReturnHref,
-                      'Map'
-                    )}
+                    href={`/exhibition/${encodeURIComponent(getExhibitionSlug(exhibition))}`}
                   >
-                    <span className={`map-selection-show__status${status === 'current' ? ' is-current' : ''}`}>
+                    <span className={`tag tag--${status} map-selection-show__tag`}>
                       {status === 'current' ? 'On now' : 'Opening soon'}
                     </span>
                     <span className="map-selection-show__title">{exhibition.title}</span>
@@ -1605,10 +1401,10 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
               ))}
             </ul>
           ) : (
-            <p className="map-selection-empty">No current or upcoming exhibitions.</p>
+            <p className="item-meta map-selection-empty">No current or upcoming exhibitions.</p>
           )}
 
-          <Link className="btn btn--primary" href={`/gallery/${encodeURIComponent(selectedGallery.slug)}`}>
+          <Link className="button button-primary" href={`/gallery/${encodeURIComponent(selectedGallery.slug)}`}>
             View gallery
           </Link>
         </article>
@@ -1622,11 +1418,8 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
         aria-label="Map results"
       >
         <button
-          ref={sheetHandleRef}
           type="button"
           className="map-sheet-handle"
-          aria-expanded={sheetDetent !== 'collapsed'}
-          aria-label={sheetToggleLabel}
           onPointerDown={handleSheetPointerDown}
           onPointerMove={handleSheetPointerMove}
           onPointerUp={handleSheetPointerUp}
@@ -1642,11 +1435,16 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
             }
 
             if (sheetDetent === 'collapsed') {
-              setSheetDetent(lastOpenDetentRef.current)
+              setSheetDetent('half')
               return
             }
 
-            setSheetDetent('collapsed')
+            if (sheetDetent === 'half') {
+              setSheetDetent('full')
+              return
+            }
+
+            setSheetDetent('half')
           }}
         >
           <span className="map-sheet-grab" aria-hidden="true" />
@@ -1663,20 +1461,19 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
           onTouchEnd={handleListTouchEnd}
           onTouchCancel={handleListTouchCancel}
         >
-          <div className="map-applied-row" aria-label="Applied filters">
+          <div className="active-filters" aria-label="Applied filters">
             {activeFilters.map((filter) =>
               filter.removable ? (
                 <button
                   key={filter.key}
                   type="button"
-                  className="applied-token"
+                  className="filter-pill is-removable"
                   onClick={() => clearFilter(filter.key)}
                 >
-                  <span className="applied-token__label">{filter.label}</span>
-                  <span aria-hidden="true">×</span>
+                  {filter.label} ×
                 </button>
               ) : (
-                <span className="results-meta" key={filter.key}>
+                <span className="filter-pill" key={filter.key}>
                   {filter.label}
                 </span>
               )
@@ -1684,7 +1481,7 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
           </div>
 
           {exhibitionMode && resultExhibitions.length ? (
-            <ul className="map-sheet-list">
+            <ul className="map-exhibition-list">
               {resultExhibitions.map((exhibition) => {
                 const gallery = getGalleryBySlug(galleries, exhibition.gallerySlug)
                 const galleryName = gallery?.name || exhibition.galleryName || 'Unknown gallery'
@@ -1693,49 +1490,47 @@ export default function MapPageClient({ galleries, exhibitions, initialFilters }
                 const exhibitionSlug = getExhibitionSlug(exhibition)
 
                 return (
-                  <li key={exhibition.id} className="map-sheet-item">
+                  <li key={exhibition.id} className="map-exhibition-item">
                     <Link
-                      className="map-row"
-                      href={addReturnContext(
-                        `/exhibition/${encodeURIComponent(exhibitionSlug)}`,
-                        mapReturnHref,
-                        'Map'
-                      )}
+                      className="map-result-button map-exhibition-button"
+                      href={`/exhibition/${encodeURIComponent(exhibitionSlug)}`}
                     >
-                      <h2 className="map-row__title">{exhibition.title}</h2>
-                      <p className="map-row__meta">{formatDateRange(exhibition.startDate, exhibition.endDate)}</p>
-                      {exhibition.openingInformation ? (
-                        <p className="map-row__meta">{exhibition.openingInformation}</p>
-                      ) : null}
-                      <p className="map-row__gallery">
-                        <span>{galleryName}</span>
-                        <span>{galleryLocation}</span>
-                      </p>
+                      <div>
+                        <h2 className="item-title">{exhibition.title}</h2>
+                        <p className="item-meta">{formatDateRange(exhibition.startDate, exhibition.endDate)}</p>
+                        {exhibition.openingInformation ? (
+                          <p className="item-meta">{exhibition.openingInformation}</p>
+                        ) : null}
+                        <p className="item-meta map-result-gallery">
+                          <span>{galleryName}</span>
+                          <span>{galleryLocation}</span>
+                        </p>
+                      </div>
                     </Link>
                   </li>
                 )
               })}
             </ul>
           ) : !exhibitionMode && resultGalleries.length ? (
-            <ul className="map-sheet-list">
+            <ul className="directory-list map-results-list">
               {resultGalleries.map((gallery) => (
-                <li key={gallery.id} className={`map-sheet-item${selectedSlug === gallery.slug ? ' is-selected' : ''}`}>
-                  <button
-                    type="button"
-                    className="map-row"
-                    aria-label={`Select ${gallery.name} on map`}
-                    onClick={() => selectGalleryOnMap(gallery)}
+                <li key={gallery.id} className={`directory-item ${selectedSlug === gallery.slug ? 'is-selected' : ''}`}>
+                  <Link
+                    className="map-result-button"
+                    href={`/gallery/${encodeURIComponent(gallery.slug)}`}
                   >
-                    <h2 className="map-row__name">{gallery.name}</h2>
-                    <p className="map-row__meta">{gallery.precinct}</p>
-                    <p className="map-row__meta">{gallery.address}</p>
-                  </button>
+                    <div>
+                      <p className="item-kicker">{gallery.precinct}</p>
+                      <h2 className="item-title">{gallery.name}</h2>
+                      <p className="item-meta">{gallery.address}</p>
+                    </div>
+                  </Link>
                 </li>
               ))}
             </ul>
           ) : (
             <div className="map-empty-state">
-              <p>
+              <p className="empty-copy">
                 {exhibitionMode ? 'No exhibitions match these filters.' : 'No galleries in this area.'}
               </p>
               <p className="results-meta">Try zooming out or clearing filters.</p>

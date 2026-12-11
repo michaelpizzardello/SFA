@@ -3,13 +3,7 @@ import GalleryProfilePage from '../../../components/GalleryProfilePage'
 import { loadSiteData } from '../../../lib/data/loadData'
 import { getExhibitionsByGallery, getExhibitionStatus, getGalleryBySlug } from '../../../lib/utils/exhibitions'
 
-export const revalidate = 60
-
-export function generateStaticParams() {
-  // Generate profiles on first request, then keep them in the ISR cache. Building
-  // hundreds at once would hammer the legacy Google Sheet source.
-  return []
-}
+export const dynamic = 'force-dynamic'
 
 export default async function GalleryPage({ params }) {
   const routeParams = await params

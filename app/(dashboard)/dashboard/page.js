@@ -1,18 +1,16 @@
 import Link from 'next/link'
-import CardImage from '@/components/CardImage'
-import ExhibitionList from '@/components/dashboard/ExhibitionList'
 import { getOwnedGalleries, getGalleryExhibitions } from '@/lib/data/dashboard'
 
 export const dynamic = 'force-dynamic'
 
 export default async function DashboardOverview() {
-  const { user, galleries } = await getOwnedGalleries('overview')
+  const { user, galleries } = await getOwnedGalleries()
 
   if (!galleries.length) {
     return (
-      <section className="dash-panel">
-        <h1 className="page-head__title">No gallery linked yet</h1>
-        <p className="empty-state">
+      <section className="dashboard-panel">
+        <h1>No gallery linked yet</h1>
+        <p className="section-copy">
           Your account ({user?.email}) isn&apos;t linked to a gallery yet. Ask the Sydney Art Finder team
           to connect your gallery, then refresh this page.
         </p>
@@ -21,55 +19,79 @@ export default async function DashboardOverview() {
   }
 
   const gallery = galleries[0]
-  const { exhibitions, total, published } = await getGalleryExhibitions(gallery.id, { limit: 5 })
+  const exhibitions = await getGalleryExhibitions(gallery.id)
+  const publishedCount = exhibitions.filter((e) => e.published).length
+
   const checklist = []
-  if (!gallery.about) checklist.push({ label: 'Add an About description', href: '/dashboard/profile#about' })
-  if (!gallery.cover_url && !gallery.logo_url) checklist.push({ label: 'Upload a cover image', href: '/dashboard/profile#images' })
-  if (gallery.latitude == null || gallery.longitude == null) checklist.push({ label: 'Set your map location', href: '/dashboard/profile#location' })
+  if (!gallery.about) checklist.push({ label: 'Add an About description', href: '/dashboard/profile' })
+  if (!gallery.cover_url && !gallery.logo_url) checklist.push({ label: 'Upload a logo or cover image', href: '/dashboard/profile' })
+  if (gallery.latitude == null || gallery.longitude == null) checklist.push({ label: 'Set your map location', href: '/dashboard/profile' })
+  if (!exhibitions.length) checklist.push({ label: 'Add your first exhibition', href: '/dashboard/exhibitions/new' })
+
+  // Single clear primary action, driven by setup state (Artsy partner-dashboard pattern).
+  const profileIncomplete = !gallery.about || (!gallery.cover_url && !gallery.logo_url) || gallery.latitude == null || gallery.longitude == null
+  const primary = profileIncomplete
+    ? { href: '/dashboard/profile', label: 'Complete your profile' }
+    : { href: '/dashboard/exhibitions/new', label: 'Add exhibition' }
 
   return (
-    <section className="dash-panel dash-desk">
-      <header className="dash-desk__head">
-        <div>
-          <h1 className="dash-desk__title">{gallery.name}</h1>
-          {gallery.precinct && <p className="dash-desk__location">{gallery.precinct}</p>}
+    <section className="dashboard-panel">
+      <div className="page-head">
+        <div className="page-head__title">
+          <p className="item-kicker">{gallery.precinct}</p>
+          <h1>{gallery.name}</h1>
         </div>
-        <Link className="btn btn--primary" href="/dashboard/exhibitions/new">Add exhibition</Link>
-      </header>
+        <Link className="button button-primary" href={primary.href}>
+          {primary.label}
+        </Link>
+      </div>
 
-      {galleries.length > 1 && (
-        <p className="dash-hint">You manage {galleries.length} galleries. This dashboard currently edits {gallery.name}.</p>
-      )}
+      {galleries.length > 1 ? (
+        <p className="form-hint">
+          You manage {galleries.length} galleries. This dashboard currently edits {gallery.name}.
+        </p>
+      ) : null}
 
-      <div className="dash-desk__columns">
-        <section className="dash-desk__programme" aria-labelledby="dashboard-exhibitions">
-          <div className="dash-desk__section-head">
-            <h2 id="dashboard-exhibitions">Exhibitions <span>{total}</span></h2>
-            <Link className="action-link" href="/dashboard/exhibitions">View all<span aria-hidden="true"> →</span></Link>
-          </div>
-          {total > 0 ? (
-            <>
-              <p className="dash-desk__counts">{published} published · {total - published} draft{total - published === 1 ? '' : 's'}</p>
-              <ExhibitionList exhibitions={exhibitions} />
-            </>
-          ) : <p className="empty-state">Your gallery has no exhibitions yet.</p>}
-        </section>
+      <div className="dash-cards">
+        <div className="dash-card">
+          <span className="dash-card__label">Exhibitions</span>
+          <span className="dashboard-stat-num">{exhibitions.length}</span>
+        </div>
+        <div className="dash-card">
+          <span className="dash-card__label">Published</span>
+          <span className="dashboard-stat-num">{publishedCount}</span>
+        </div>
+        <div className="dash-card">
+          <span className="dash-card__label">Profile</span>
+          <span className={`badge ${profileIncomplete ? 'badge--draft' : 'badge--published'}`}>
+            {profileIncomplete ? 'Needs setup' : 'Complete'}
+          </span>
+        </div>
+      </div>
 
-        <aside className="dash-desk__profile" aria-labelledby="dashboard-profile">
-          <div className="dash-desk__section-head">
-            <h2 id="dashboard-profile">Gallery profile</h2>
-            <Link className="action-link" href="/dashboard/profile" aria-label="Edit gallery profile">Edit</Link>
-          </div>
-          {gallery.cover_url && <CardImage variant="preview" className="dash-desk__cover" src={gallery.cover_url} />}
-          {checklist.length ? (
-            <ul className="dash-desk__tasks">
-              {checklist.map(item => <li key={item.href}><Link href={item.href}>{item.label}<span aria-hidden="true">→</span></Link></li>)}
-            </ul>
-          ) : <p className="dash-desk__state">Profile complete</p>}
-          <Link className="action-link dash-desk__public" href={`/gallery/${gallery.slug}`}>
-            View public profile<span aria-hidden="true"> →</span>
-          </Link>
-        </aside>
+      {checklist.length ? (
+        <div className="dash-card">
+          <span className="dash-card__label">Finish setting up</span>
+          <ul className="dashboard-checklist-list">
+            {checklist.map((item) => (
+              <li key={item.label}>
+                <Link href={item.href}>{item.label}</Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      <div className="dashboard-quick-actions">
+        <Link className="button button-secondary" href="/dashboard/exhibitions">
+          Manage exhibitions
+        </Link>
+        <Link className="button button-secondary" href="/dashboard/profile">
+          Edit profile
+        </Link>
+        <Link className="text-link" href={`/gallery/${gallery.slug}`}>
+          View public page
+        </Link>
       </div>
     </section>
   )

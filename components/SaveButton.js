@@ -1,12 +1,13 @@
 'use client'
 
-import { useSavedItem } from '@/lib/utils/saved'
+import { useSaved } from '@/lib/utils/saved'
 import StarIcon from './icons/StarIcon'
 
 // Card save toggle. Sits as a sibling of the card Link (not inside it) so it isn't a button-in-anchor;
 // stops propagation so clicking it never follows the card link.
 export default function SaveButton({ kind, slug, label = '', className = 'card-save' }) {
-  const { saved, toggle } = useSavedItem(kind, slug)
+  const { toggle, isSaved } = useSaved(kind)
+  const saved = isSaved(slug)
   return (
     <button
       type="button"
@@ -16,10 +17,10 @@ export default function SaveButton({ kind, slug, label = '', className = 'card-s
       onClick={(e) => {
         e.preventDefault()
         e.stopPropagation()
-        toggle()
+        toggle(slug)
       }}
     >
-      <StarIcon filled={saved} size={20} />
+      <StarIcon filled={saved} />
     </button>
   )
 }

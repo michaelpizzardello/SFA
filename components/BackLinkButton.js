@@ -17,12 +17,12 @@ export default function BackLinkButton({ fallbackHref, label }) {
   return (
     <button
       type="button"
-      className="back-btn"
+      className="text-link text-link-button icon-back-button"
       aria-label={label}
       onClick={handleClick}
     >
       <span aria-hidden="true">←</span>
-      <span className="back-btn__label">{label}</span>
+      <span className="back-link-label">{label}</span>
     </button>
   )
 }
