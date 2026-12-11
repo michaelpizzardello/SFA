@@ -4,24 +4,69 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { formatDateRange } from '../lib/utils/date'
 import { getExhibitionSlug } from '../lib/utils/exhibitions'
+import { splitTitle } from '../lib/utils/splitTitle'
 
 // Auto-rotating featured-exhibition banner (Ocula-style). Slides = [{exhibition, gallery}] with images.
 export default function HeroBanner({ slides }) {
   const [index, setIndex] = useState(0)
-  const [paused, setPaused] = useState(false)
+  const [rotationEnabled, setRotationEnabled] = useState(true)
+  const [hoverPaused, setHoverPaused] = useState(false)
+  const [focusPaused, setFocusPaused] = useState(false)
+  const [loadedIndices, setLoadedIndices] = useState(() => new Set([0]))
+  const failedIndicesRef = useRef(new Set())
+  const slideRequestRef = useRef(0)
+  const rotationPointerIntentRef = useRef(null)
   const count = slides.length
+  const rotationControlActive = rotationEnabled && !focusPaused
+  const rotationActive = rotationControlActive && !hoverPaused
+
+  function showSlide(nextIndex) {
+    let safeNextIndex = ((nextIndex % count) + count) % count
+    for (let offset = 0; offset < count; offset += 1) {
+      const candidate = (safeNextIndex + offset) % count
+      if (!failedIndicesRef.current.has(candidate)) {
+        safeNextIndex = candidate
+        break
+      }
+    }
+
+    if (failedIndicesRef.current.size >= count) return
+
+    const requestId = slideRequestRef.current + 1
+    slideRequestRef.current = requestId
+    if (loadedIndices.has(safeNextIndex)) {
+      setIndex(safeNextIndex)
+      return
+    }
+
+    const image = new Image()
+    image.decoding = 'async'
+    image.onload = () => {
+      setLoadedIndices((current) => new Set(current).add(safeNextIndex))
+      if (slideRequestRef.current === requestId) setIndex(safeNextIndex)
+    }
+    image.onerror = () => {
+      failedIndicesRef.current.add(safeNextIndex)
+      if (slideRequestRef.current === requestId) showSlide(safeNextIndex + 1)
+    }
+    image.src = slides[safeNextIndex].exhibition.imageUrl
+  }
 
   useEffect(() => {
-    if (count <= 1 || paused) return undefined
-    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
-      return undefined
+    const motionPreference = window.matchMedia?.('(prefers-reduced-motion: reduce)')
+    if (motionPreference?.matches) {
+      setRotationEnabled(false)
     }
-    const timer = setInterval(() => setIndex((p) => (p + 1) % count), 5500)
+  }, [])
+
+  useEffect(() => {
+    if (count <= 1 || !rotationActive) return undefined
+    const timer = setInterval(() => showSlide(index + 1), 5500)
     return () => clearInterval(timer)
-  }, [count, paused])
+  }, [count, index, loadedIndices, rotationActive])
 
   const touchStartX = useRef(null)
-  const go = (dir) => setIndex((p) => (p + dir + count) % count)
+  const go = (dir) => showSlide(index + dir)
   function onTouchStart(e) {
     touchStartX.current = e.touches[0].clientX
   }
@@ -37,32 +82,45 @@ export default function HeroBanner({ slides }) {
 
   return (
     <section
-      className="hero-banner"
+      className="home-hero"
       aria-roledescription="carousel"
       aria-label="Featured exhibitions"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocusCapture={() => setPaused(true)}
-      onBlurCapture={() => setPaused(false)}
+      onMouseEnter={() => setHoverPaused(true)}
+      onMouseLeave={() => setHoverPaused(false)}
+      onFocusCapture={() => setFocusPaused(true)}
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
-      {slides.map(({ exhibition, gallery }, idx) => {
+      {slides.map(({ exhibition, gallery, status }, idx) => {
         const active = idx === safeIndex
+        const { artist, title } = splitTitle(exhibition.artist, exhibition.title)
         return (
           <Link
             key={exhibition.id}
             href={`/exhibition/${encodeURIComponent(getExhibitionSlug(exhibition))}`}
-            className={`hero-slide${active ? ' is-active' : ''}`}
+            className={`home-hero__slide${active ? ' is-active' : ''}`}
             aria-hidden={!active}
             tabIndex={active ? 0 : -1}
           >
-            <img className="hero-slide__img" src={exhibition.imageUrl} alt="" />
-            <span className="hero-slide__scrim" aria-hidden="true" />
-            <span className="hero-slide__body">
-              <span className="hero-slide__eyebrow">On now · Featured</span>
-              <span className="hero-slide__title">{exhibition.title}</span>
-              <span className="hero-slide__meta">
+            {loadedIndices.has(idx) ? (
+              <img
+                className="home-hero__img"
+                src={exhibition.imageUrl}
+                alt=""
+                decoding="async"
+                fetchPriority={idx === 0 ? 'high' : 'auto'}
+                onError={() => {
+                  failedIndicesRef.current.add(idx)
+                  if (idx === safeIndex) showSlide(idx + 1)
+                }}
+              />
+            ) : null}
+            <span className="home-hero__scrim" aria-hidden="true" />
+            <span className="home-hero__body">
+              <span className="home-hero__eyebrow">{status === 'upcoming' ? 'Opening this week' : 'On now'}</span>
+              {artist ? <span className="home-hero__artist">{artist}</span> : null}
+              <span className={`home-hero__title${artist ? '' : ' home-hero__title--solo'}`}>{title}</span>
+              <span className="home-hero__meta">
                 {(gallery?.name || exhibition.galleryName) + ' · ' + formatDateRange(exhibition.startDate, exhibition.endDate)}
               </span>
             </span>
@@ -71,18 +129,39 @@ export default function HeroBanner({ slides }) {
       })}
 
       {count > 1 ? (
-        <div className="hero-dots" role="tablist" aria-label="Choose featured exhibition">
-          {slides.map((s, idx) => (
-            <button
-              key={s.exhibition.id}
-              type="button"
-              role="tab"
-              aria-selected={idx === safeIndex}
-              aria-label={`Show featured exhibition ${idx + 1} of ${count}`}
-              className={`hero-dot${idx === safeIndex ? ' is-active' : ''}`}
-              onClick={() => setIndex(idx)}
-            />
-          ))}
+        <div className="home-hero__controls">
+          <button
+            type="button"
+            className="home-hero__rotation"
+            aria-label={rotationControlActive ? 'Pause featured exhibitions' : 'Play featured exhibitions'}
+            onPointerDown={() => {
+              rotationPointerIntentRef.current = rotationControlActive
+            }}
+            onClick={() => {
+              const wasActive = rotationPointerIntentRef.current ?? rotationControlActive
+              rotationPointerIntentRef.current = null
+              if (wasActive) {
+                setRotationEnabled(false)
+              } else {
+                setRotationEnabled(true)
+                setFocusPaused(false)
+              }
+            }}
+          >
+            {rotationControlActive ? 'Pause' : 'Play'}
+          </button>
+          <div className="home-hero__dots" role="group" aria-label="Choose featured exhibition">
+            {slides.map((s, idx) => (
+              <button
+                key={s.exhibition.id}
+                type="button"
+                aria-pressed={idx === safeIndex}
+                aria-label={`Show featured exhibition ${idx + 1} of ${count}`}
+                className={`home-hero__dot${idx === safeIndex ? ' is-active' : ''}`}
+                onClick={() => showSlide(idx)}
+              />
+            ))}
+          </div>
         </div>
       ) : null}
     </section>

@@ -24,17 +24,19 @@ export default function GalleryTabs({ tabs }) {
   }, [tabs])
 
   return (
-    <nav className="gallery-tabs" aria-label="Sections">
-      {tabs.map((t) => (
-        <a
-          key={t.id}
-          href={`#${t.id}`}
-          className={`gallery-tabs__tab${active === t.id ? ' is-active' : ''}`}
-          aria-current={active === t.id ? 'true' : undefined}
-        >
-          {t.label}
-        </a>
-      ))}
+    <nav className="gxp-tabs" aria-label="Sections">
+      <div className="gxp-tabs__inner">
+        {tabs.map((t) => (
+          <a
+            key={t.id}
+            href={`#${t.id}`}
+            className={`text-tab${active === t.id ? ' is-active' : ''}`}
+            aria-current={active === t.id ? 'true' : undefined}
+          >
+            {t.label}
+          </a>
+        ))}
+      </div>
     </nav>
   )
 }
